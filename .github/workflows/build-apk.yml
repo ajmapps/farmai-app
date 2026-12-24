@@ -1,0 +1,101 @@
+name: Build FarmAI APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: 'Build Mode (release or debug)'
+        required: true
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
+  push:
+    branches: [ main ]
+    paths:
+      - 'lib/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build-android:
+    name: Compile Flutter APK (Cloud)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check if lib/main.dart exists
+        id: check_code
+        run: |
+          if [ -f "lib/main.dart" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "lib/main.dart abhi add nahi hua — build skip kar rahe hain."
+          fi
+
+      - name: Set up Java 17
+        if: steps.check_code.outputs.ready == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter (Stable)
+        if: steps.check_code.outputs.ready == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate Android project shell (com.ajm.farmai)
+        if: steps.check_code.outputs.ready == 'true'
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create /tmp/farmai_shell --org com.ajm --project-name farmai --platforms android
+            cp -r /tmp/farmai_shell/android ./android
+            rm -rf /tmp/farmai_shell
+          fi
+
+          python3 - <<'EOF'
+          path = "android/app/src/main/AndroidManifest.xml"
+          with open(path, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          perm = '<uses-permission android:name="android.permission.INTERNET"/>'
+          if perm not in content:
+              content = content.replace("<application", f"    {perm}\n    <application", 1)
+
+          content = content.replace('android:label="farmai"', 'android:label="FarmAI"')
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(content)
+          EOF
+
+      - name: Install Flutter dependencies
+        if: steps.check_code.outputs.ready == 'true'
+        run: flutter pub get
+
+      - name: Build APK
+        if: steps.check_code.outputs.ready == 'true'
+        env:
+          MODE: ${{ github.event.inputs.build_mode || 'release' }}
+          BACK4APP_APP_ID: ${{ secrets.BACK4APP_APP_ID }}
+          BACK4APP_CLIENT_KEY: ${{ secrets.BACK4APP_CLIENT_KEY }}
+          BACK4APP_SERVER_URL: ${{ secrets.BACK4APP_SERVER_URL }}
+        run: |
+          flutter build apk --$MODE \
+            --dart-define=BACK4APP_APP_ID="$BACK4APP_APP_ID" \
+            --dart-define=BACK4APP_CLIENT_KEY="$BACK4APP_CLIENT_KEY" \
+            --dart-define=BACK4APP_SERVER_URL="$BACK4APP_SERVER_URL"
+
+      - name: Upload FarmAI APK Artifact
+        if: steps.check_code.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: FarmAI-${{ github.event.inputs.build_mode || 'release' }}-APK
+          path: build/app/outputs/flutter-apk/app-*.apk
+          retention-days: 30
