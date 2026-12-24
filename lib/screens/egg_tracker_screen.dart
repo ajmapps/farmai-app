@@ -516,7 +516,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                         onPressed: () {
                           final prompt =
                               'My ${batch.species.name} egg batch "${batch.name}" is on Day ${batch.clampedDay} of ${batch.totalDays} (${_stageLabel(batch.stage)}). What temperature, humidity, and care steps should I follow today?';
-                          onAskAI(animalKey, prompt);
+                          widget.onAskAI(animalKey, prompt);
                         },
                         icon: const Icon(Icons.auto_awesome_rounded, size: 16),
                         label: Text('${_tr('ask_ai_about')} ${_tr('day')} ${batch.clampedDay}'),
