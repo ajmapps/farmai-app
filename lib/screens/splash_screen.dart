@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../services/sound_service.dart';
+
 class SplashScreen extends StatefulWidget {
   final VoidCallback onFinished;
 
@@ -24,7 +26,6 @@ class _SplashScreenState extends State<SplashScreen>
   void initState() {
     super.initState();
 
-    // Exact 6-second splash timeline
     _progressCtrl = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 6),
@@ -41,6 +42,7 @@ class _SplashScreenState extends State<SplashScreen>
     )..repeat(reverse: true);
 
     _progressCtrl.forward();
+    SoundService.play(SoundEffect.startup);
   }
 
   @override
@@ -88,7 +90,6 @@ class _SplashScreenState extends State<SplashScreen>
 
               return Stack(
                 children: [
-                  // Soft decorative background glow circles
                   Positioned(
                     top: -70,
                     left: -50,
@@ -113,8 +114,6 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                     ),
                   ),
-
-                  // Center Animated Logo + 3D Title
                   Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -157,6 +156,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 child: Image.asset(
                                   'assets/images/app_icon.png',
                                   fit: BoxFit.cover,
+                                  gaplessPlayback: true,
                                   errorBuilder: (_, __, ___) => const Center(
                                     child: Text(
                                       '🐓',
@@ -173,7 +173,6 @@ class _SplashScreenState extends State<SplashScreen>
                           opacity: textOpacity,
                           child: Column(
                             children: [
-                              // 3D Extruded Glossy Title
                               RichText(
                                 text: TextSpan(
                                   style: TextStyle(
@@ -238,8 +237,6 @@ class _SplashScreenState extends State<SplashScreen>
                       ],
                     ),
                   ),
-
-                  // Bottom Loading Bar + "Powered By AJM App Labs"
                   Positioned(
                     left: 36,
                     right: 36,
@@ -277,26 +274,21 @@ class _SplashScreenState extends State<SplashScreen>
                         const SizedBox(height: 18),
                         Opacity(
                           opacity: ((progress - 0.15) / 0.25).clamp(0.0, 1.0),
-                          child: Column(
-                            children: [
-                              Text(
-                                'Powered By AJM App Labs',
-                                style: TextStyle(
-                                  color: const Color(0xFFFFF59D),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.6,
-                                  shadows: [
-                                    Shadow(
-                                      color:
-                                          Colors.black.withValues(alpha: 0.5),
-                                      offset: const Offset(0, 2),
-                                      blurRadius: 4,
-                                    ),
-                                  ],
+                          child: Text(
+                            'Powered By AJM App Labs',
+                            style: TextStyle(
+                              color: const Color(0xFFFFF59D),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                              shadows: [
+                                Shadow(
+                                  color: Colors.black.withValues(alpha: 0.5),
+                                  offset: const Offset(0, 2),
+                                  blurRadius: 4,
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ],
