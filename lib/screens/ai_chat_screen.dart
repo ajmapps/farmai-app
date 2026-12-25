@@ -7,6 +7,7 @@ import '../l10n/app_translations.dart';
 import '../models/livestock_models.dart';
 import '../models/user_model.dart';
 import '../services/farm_ai_service.dart';
+import '../services/sound_service.dart';
 
 class AIChatScreen extends StatefulWidget {
   final String languageCode;
@@ -138,6 +139,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
   }
 
   Future<void> _clearHistory() async {
+    SoundService.play(SoundEffect.delete);
     final key = _storageKey;
     if (key != null) {
       final prefs = await SharedPreferences.getInstance();
@@ -190,10 +192,12 @@ class _AIChatScreenState extends State<AIChatScreen> {
     if (text.isEmpty || _isSending) return;
 
     if (widget.user == null) {
+      SoundService.play(SoundEffect.warning);
       widget.onRequireAuth();
       return;
     }
 
+    SoundService.play(SoundEffect.send);
     _inputController.clear();
     setState(() {
       _messages.add(
@@ -220,6 +224,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
         languageCode: lang.code,
       );
       final cleanReply = _cleanPlainText(rawReply);
+      SoundService.play(SoundEffect.receive);
       if (!mounted) return;
       setState(() {
         _messages.add(
@@ -234,6 +239,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
         _isSending = false;
       });
     } catch (e) {
+      SoundService.play(SoundEffect.error);
       if (!mounted) return;
       setState(() {
         _messages.add(
@@ -264,13 +270,13 @@ class _AIChatScreenState extends State<AIChatScreen> {
 
     return Column(
       children: [
-        // Status & Clear History Header
         Container(
           width: double.infinity,
           margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
-            color: const Color(0xFF15803D).withValues(alpha: isDark ? 0.22 : 0.10),
+            color:
+                const Color(0xFF15803D).withValues(alpha: isDark ? 0.22 : 0.10),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: const Color(0xFF22C55E).withValues(alpha: 0.28),
@@ -311,7 +317,8 @@ class _AIChatScreenState extends State<AIChatScreen> {
                   tooltip: 'Clear chat',
                 ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: FarmAIService.isConfigured
                       ? const Color(0xFFDCFCE7)
@@ -332,8 +339,6 @@ class _AIChatScreenState extends State<AIChatScreen> {
             ],
           ),
         ),
-
-        // 100% Halal Animal Selector Chips
         SizedBox(
           height: 44,
           child: ListView(
@@ -345,8 +350,10 @@ class _AIChatScreenState extends State<AIChatScreen> {
                 child: ChoiceChip(
                   label: Text('✨ ${_tr('general')}'),
                   selected: _selectedAnimal == 'general',
-                  onSelected: (_) =>
-                      setState(() => _selectedAnimal = 'general'),
+                  onSelected: (_) {
+                    SoundService.play(SoundEffect.tap);
+                    setState(() => _selectedAnimal = 'general');
+                  },
                 ),
               ),
               ...kHalalLivestock.map(
@@ -355,16 +362,16 @@ class _AIChatScreenState extends State<AIChatScreen> {
                   child: ChoiceChip(
                     label: Text('${animal.emoji} ${_tr(animal.key)}'),
                     selected: _selectedAnimal == animal.key,
-                    onSelected: (_) =>
-                        setState(() => _selectedAnimal = animal.key),
+                    onSelected: (_) {
+                      SoundService.play(SoundEffect.tap);
+                      setState(() => _selectedAnimal = animal.key);
+                    },
                   ),
                 ),
               ),
             ],
           ),
         ),
-
-        // Chat Bubbles List
         Expanded(
           child: ListView.builder(
             controller: _scrollController,
@@ -457,8 +464,6 @@ class _AIChatScreenState extends State<AIChatScreen> {
             },
           ),
         ),
-
-        // Quick Question Chips
         SizedBox(
           height: 40,
           child: ListView.separated(
@@ -476,8 +481,6 @@ class _AIChatScreenState extends State<AIChatScreen> {
           ),
         ),
         const SizedBox(height: 6),
-
-        // Message Composer
         SafeArea(
           top: false,
           child: Container(
