@@ -15,37 +15,69 @@ Future<void> showFarmSettingsSheet({
   required VoidCallback onOpenProfile,
   required VoidCallback onAccountDeleted,
 }) {
-  return showModalBottomSheet<void>(
+  final isRtl = Directionality.of(context) == TextDirection.rtl;
+
+  return showGeneralDialog<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => _FarmSettingsSheet(
-      user: user,
-      initialThemeMode: themeMode,
-      languageCode: languageCode,
-      onThemeChanged: onThemeChanged,
-      onOpenLanguagePicker: onOpenLanguagePicker,
-      onOpenAuth: onOpenAuth,
-      onOpenProfile: onOpenProfile,
-      onAccountDeleted: onAccountDeleted,
-    ),
+    barrierDismissible: true,
+    barrierLabel: 'Settings',
+    barrierColor: Colors.black.withValues(alpha: 0.48),
+    transitionDuration: const Duration(milliseconds: 280),
+    pageBuilder: (ctx, animation, secondaryAnimation) {
+      final width = (MediaQuery.of(ctx).size.width * 0.64).clamp(235.0, 310.0);
+
+      return Align(
+        alignment: isRtl ? Alignment.centerLeft : Alignment.centerRight,
+        child: Material(
+          color: Colors.transparent,
+          child: SizedBox(
+            width: width,
+            height: double.infinity,
+            child: _FarmSideSettingsPanel(
+              user: user,
+              initialThemeMode: themeMode,
+              languageCode: languageCode,
+              isRtl: isRtl,
+              onThemeChanged: onThemeChanged,
+              onOpenLanguagePicker: onOpenLanguagePicker,
+              onOpenAuth: onOpenAuth,
+              onOpenProfile: onOpenProfile,
+              onAccountDeleted: onAccountDeleted,
+            ),
+          ),
+        ),
+      );
+    },
+    transitionBuilder: (ctx, animation, secondaryAnimation, child) {
+      final begin = Offset(isRtl ? -1.0 : 1.0, 0.0);
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      return SlideTransition(
+        position: Tween<Offset>(begin: begin, end: Offset.zero).animate(curved),
+        child: child,
+      );
+    },
   );
 }
 
-class _FarmSettingsSheet extends StatefulWidget {
+class _FarmSideSettingsPanel extends StatefulWidget {
   final FarmUser? user;
   final ThemeMode initialThemeMode;
   final String languageCode;
+  final bool isRtl;
   final ValueChanged<ThemeMode> onThemeChanged;
   final VoidCallback onOpenLanguagePicker;
   final VoidCallback onOpenAuth;
   final VoidCallback onOpenProfile;
   final VoidCallback onAccountDeleted;
 
-  const _FarmSettingsSheet({
+  const _FarmSideSettingsPanel({
     required this.user,
     required this.initialThemeMode,
     required this.languageCode,
+    required this.isRtl,
     required this.onThemeChanged,
     required this.onOpenLanguagePicker,
     required this.onOpenAuth,
@@ -54,10 +86,10 @@ class _FarmSettingsSheet extends StatefulWidget {
   });
 
   @override
-  State<_FarmSettingsSheet> createState() => _FarmSettingsSheetState();
+  State<_FarmSideSettingsPanel> createState() => _FarmSideSettingsPanelState();
 }
 
-class _FarmSettingsSheetState extends State<_FarmSettingsSheet> {
+class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
   late ThemeMode _themeMode;
   bool _deleting = false;
 
@@ -142,7 +174,7 @@ class _FarmSettingsSheetState extends State<_FarmSettingsSheet> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: const Text(
-          'FarmAI (Ajm Apps) respects your privacy. Your account details and profile picture are securely stored on Back4App Cloud solely to save your farm progress and AI history. Your AI questions are processed securely via Back4App Cloud Code with zero exposed API keys. You can permanently delete your account anytime from Settings.',
+          'FarmAI (Ajm Apps) respects your privacy. Your account details and profile picture are securely stored on Back4App Cloud solely to save your farm progress and AI history. Your AI questions run securely via Back4App Cloud Code with zero exposed API keys. You can permanently delete your account anytime.',
           style: TextStyle(height: 1.45, fontSize: 13.5),
         ),
         actions: [
@@ -170,6 +202,7 @@ class _FarmSettingsSheetState extends State<_FarmSettingsSheet> {
                 width: 68,
                 height: 68,
                 fit: BoxFit.cover,
+                gaplessPlayback: true,
                 errorBuilder: (_, __, ___) =>
                     const Text('🐓', style: TextStyle(fontSize: 44)),
               ),
@@ -180,8 +213,8 @@ class _FarmSettingsSheetState extends State<_FarmSettingsSheet> {
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
             ),
             const Text(
-              'by Ajm Apps • Tech With Waqar',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              'Powered By AJM App Labs',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 10),
             const Text(
@@ -223,7 +256,7 @@ class _FarmSettingsSheetState extends State<_FarmSettingsSheet> {
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
         content: const Text(
-          'This will permanently erase your profile, egg hatching progress, and AI chat history. Ready to delete forever?',
+          'This will permanently erase your profile, saved egg hatching batches, and AI chat history. Ready to delete forever?',
           textAlign: TextAlign.center,
           style: TextStyle(height: 1.45),
         ),
@@ -267,241 +300,299 @@ class _FarmSettingsSheetState extends State<_FarmSettingsSheet> {
     final user = widget.user;
     final avatarBytes = user?.profileImageBytes;
 
+    final borderRadius = widget.isRtl
+        ? const BorderRadius.horizontal(right: Radius.circular(30))
+        : const BorderRadius.horizontal(left: Radius.circular(30));
+
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF132219) : const Color(0xFFF6FBF7),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isDark
+              ? const [Color(0xFF0E2317), Color(0xFF102A1B)]
+              : const [Color(0xFFF3FBF4), Color(0xFFE6F7EA)],
+        ),
+        borderRadius: borderRadius,
         border: Border(
-          top: BorderSide(
-            color: const Color(0xFF22C55E).withValues(alpha: 0.45),
-            width: 2.5,
-          ),
+          left: widget.isRtl
+              ? BorderSide.none
+              : const BorderSide(color: Color(0xFF4ADE80), width: 2.5),
+          right: widget.isRtl
+              ? const BorderSide(color: Color(0xFF4ADE80), width: 2.5)
+              : BorderSide.none,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
+            color: Colors.black.withValues(alpha: 0.30),
             blurRadius: 24,
-            offset: const Offset(0, -4),
+            offset: Offset(widget.isRtl ? 6 : -6, 0),
           ),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
       child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Drag Handle
-            Container(
-              width: 44,
-              height: 5,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade400.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // User Profile Header Row
-            InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () {
-                Navigator.pop(context);
-                if (user != null) {
-                  widget.onOpenProfile();
-                } else {
-                  widget.onOpenAuth();
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isDark
-                        ? const [Color(0xFF1C3526), Color(0xFF15291E)]
-                        : const [Color(0xFFDCFCE7), Color(0xFFE0F2FE)],
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: const Color(0xFF22C55E).withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFF16A34A),
-                          width: 2.5,
-                        ),
-                        color: const Color(0xFF15803D),
-                        image: avatarBytes != null
-                            ? DecorationImage(
-                                image: MemoryImage(avatarBytes),
-                                fit: BoxFit.cover,
-                              )
-                            : null,
-                      ),
-                      child: avatarBytes == null
-                          ? Icon(
-                              user != null
-                                  ? Icons.person_rounded
-                                  : Icons.login_rounded,
-                              color: Colors.white,
-                              size: 26,
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user != null ? user.name : 'Guest Farmer',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            user != null
-                                ? '${user.countryFlag} ${user.country}'
-                                : 'Tap to Sign In / Sign Up',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark
-                                  ? Colors.grey.shade300
-                                  : Colors.grey.shade700,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      user != null
-                          ? Icons.edit_rounded
-                          : Icons.arrow_forward_ios_rounded,
-                      size: 18,
-                      color: const Color(0xFF15803D),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Icon-Only Theme Mode Switcher (Default / Light / Dark)
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1A2D22) : Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: Colors.grey.withValues(alpha: 0.18),
-                ),
-              ),
-              child: Row(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Top Close Header
+              Row(
                 children: [
-                  Expanded(
-                    child: _ThemePill(
-                      icon: Icons.brightness_auto_rounded,
-                      selected: _themeMode == ThemeMode.system,
-                      onTap: () => _setTheme(ThemeMode.system),
-                    ),
+                  const Icon(
+                    Icons.tune_rounded,
+                    color: Color(0xFF15803D),
+                    size: 24,
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _ThemePill(
-                      icon: Icons.light_mode_rounded,
-                      selected: _themeMode == ThemeMode.light,
-                      onTap: () => _setTheme(ThemeMode.light),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _ThemePill(
-                      icon: Icons.dark_mode_rounded,
-                      selected: _themeMode == ThemeMode.dark,
-                      onTap: () => _setTheme(ThemeMode.dark),
+                  const Spacer(),
+                  IconButton.filledTonal(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    style: IconButton.styleFrom(
+                      backgroundColor: isDark
+                          ? const Color(0xFF1E3A2A)
+                          : const Color(0xFFD1FAE5),
+                      foregroundColor:
+                          isDark ? Colors.white : const Color(0xFF14532D),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-            // Stylish Smart Icon Action Grid
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 3,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 1.18,
-              children: [
-                _IconActionTile(
-                  icon: Icons.language_rounded,
-                  badgeText: lang.flag,
-                  color: const Color(0xFF0284C7),
-                  onTap: () {
-                    Navigator.pop(context);
-                    widget.onOpenLanguagePicker();
-                  },
-                ),
-                _IconActionTile(
-                  icon: Icons.star_rounded,
-                  color: const Color(0xFFF59E0B),
-                  onTap: _showRateDialog,
-                ),
-                _IconActionTile(
-                  icon: Icons.privacy_tip_rounded,
-                  color: const Color(0xFF0F766E),
-                  onTap: _showPrivacyDialog,
-                ),
-                _IconActionTile(
-                  icon: Icons.description_rounded,
-                  color: const Color(0xFF7C3AED),
-                  onTap: () {
-                    showLicensePage(
-                      context: context,
-                      applicationName: 'FarmAI',
-                      applicationVersion: '2.0.0',
-                      applicationLegalese: '© Ajm Apps • Tech With Waqar',
-                    );
-                  },
-                ),
-                _IconActionTile(
-                  icon: Icons.info_rounded,
-                  color: const Color(0xFF16A34A),
-                  onTap: _showAboutDialog,
-                ),
-                if (user != null)
-                  _IconActionTile(
-                    icon: _deleting
-                        ? Icons.hourglass_top_rounded
-                        : Icons.delete_forever_rounded,
-                    color: const Color(0xFFDC2626),
-                    onTap: _deleting ? () {} : _confirmDeleteAccount,
-                  )
-                else
-                  _IconActionTile(
-                    icon: Icons.person_add_alt_1_rounded,
-                    color: const Color(0xFF15803D),
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onOpenAuth();
-                    },
+              // Profile Card (Zero-flicker cached avatar!)
+              InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () {
+                  Navigator.pop(context);
+                  if (user != null) {
+                    widget.onOpenProfile();
+                  } else {
+                    widget.onOpenAuth();
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isDark
+                          ? const [Color(0xFF1D3B2A), Color(0xFF162C20)]
+                          : const [Color(0xFFFFFFFF), Color(0xFFDCFCE7)],
+                    ),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: const Color(0xFF22C55E).withValues(alpha: 0.45),
+                      width: 1.6,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
-              ],
-            ),
-          ],
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFF16A34A),
+                            width: 3,
+                          ),
+                          color: const Color(0xFF15803D),
+                        ),
+                        child: ClipOval(
+                          child: avatarBytes != null
+                              ? Image.memory(
+                                  avatarBytes,
+                                  width: 66,
+                                  height: 66,
+                                  fit: BoxFit.cover,
+                                  gaplessPlayback: true,
+                                )
+                              : Icon(
+                                  user != null
+                                      ? Icons.person_rounded
+                                      : Icons.login_rounded,
+                                  color: Colors.white,
+                                  size: 34,
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        user != null ? user.name : 'Guest Farmer',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        user != null
+                            ? '${user.countryFlag} ${user.country}'
+                            : 'Tap to Sign In',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? Colors.grey.shade300
+                              : Colors.grey.shade700,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF16A34A).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          user != null
+                              ? Icons.edit_rounded
+                              : Icons.arrow_forward_rounded,
+                          size: 16,
+                          color: const Color(0xFF15803D),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Icon-Only Theme Switcher (Default / Light / Dark)
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF172D20) : Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Colors.grey.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _ThemePill(
+                        icon: Icons.brightness_auto_rounded,
+                        selected: _themeMode == ThemeMode.system,
+                        onTap: () => _setTheme(ThemeMode.system),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: _ThemePill(
+                        icon: Icons.light_mode_rounded,
+                        selected: _themeMode == ThemeMode.light,
+                        onTap: () => _setTheme(ThemeMode.light),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: _ThemePill(
+                        icon: Icons.dark_mode_rounded,
+                        selected: _themeMode == ThemeMode.dark,
+                        onTap: () => _setTheme(ThemeMode.dark),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Big Crisp Icon Action Grid (2x3 for generous side-drawer fit!)
+              Expanded(
+                child: GridView.count(
+                  padding: EdgeInsets.zero,
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.08,
+                  children: [
+                    _IconActionTile(
+                      icon: Icons.language_rounded,
+                      badgeText: lang.flag,
+                      color: const Color(0xFF0284C7),
+                      onTap: () {
+                        Navigator.pop(context);
+                        widget.onOpenLanguagePicker();
+                      },
+                    ),
+                    _IconActionTile(
+                      icon: Icons.star_rounded,
+                      color: const Color(0xFFF59E0B),
+                      onTap: _showRateDialog,
+                    ),
+                    _IconActionTile(
+                      icon: Icons.privacy_tip_rounded,
+                      color: const Color(0xFF0F766E),
+                      onTap: _showPrivacyDialog,
+                    ),
+                    _IconActionTile(
+                      icon: Icons.description_rounded,
+                      color: const Color(0xFF7C3AED),
+                      onTap: () {
+                        showLicensePage(
+                          context: context,
+                          applicationName: 'FarmAI',
+                          applicationVersion: '2.0.0',
+                          applicationLegalese: '© AJM App Labs',
+                        );
+                      },
+                    ),
+                    _IconActionTile(
+                      icon: Icons.info_rounded,
+                      color: const Color(0xFF16A34A),
+                      onTap: _showAboutDialog,
+                    ),
+                    if (user != null)
+                      _IconActionTile(
+                        icon: _deleting
+                            ? Icons.hourglass_top_rounded
+                            : Icons.delete_forever_rounded,
+                        color: const Color(0xFFDC2626),
+                        onTap: _deleting ? () {} : _confirmDeleteAccount,
+                      )
+                    else
+                      _IconActionTile(
+                        icon: Icons.person_add_alt_1_rounded,
+                        color: const Color(0xFF15803D),
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.onOpenAuth();
+                        },
+                      ),
+                  ],
+                ),
+              ),
+
+              // Subtle Footer Mark
+              const SizedBox(height: 8),
+              Center(
+                child: Text(
+                  'AJM App Labs',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                    color: isDark
+                        ? Colors.green.shade300.withValues(alpha: 0.7)
+                        : const Color(0xFF166534).withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -562,31 +653,31 @@ class _IconActionTile extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
       color: isDark
-          ? color.withValues(alpha: 0.16)
-          : color.withValues(alpha: 0.10),
-      borderRadius: BorderRadius.circular(18),
+          ? color.withValues(alpha: 0.18)
+          : color.withValues(alpha: 0.11),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: color.withValues(alpha: 0.35),
-              width: 1.4,
+              color: color.withValues(alpha: 0.38),
+              width: 1.6,
             ),
           ),
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Icon(icon, color: color, size: 30),
+              Icon(icon, color: color, size: 34),
               if (badgeText != null)
                 Positioned(
-                  top: 6,
-                  right: 8,
+                  top: 7,
+                  right: 9,
                   child: Text(
                     badgeText!,
-                    style: const TextStyle(fontSize: 13),
+                    style: const TextStyle(fontSize: 15),
                   ),
                 ),
             ],
