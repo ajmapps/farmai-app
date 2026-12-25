@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -41,7 +42,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
 
   late final AnimationController _orbitCtrl;
   late final AnimationController _talkCtrl;
-  late final AnimationController _blinkCtrl;
 
   _VoiceState _state = _VoiceState.connecting;
   bool _callActive = true;
@@ -49,13 +49,14 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
   bool _sttReady = false;
   bool _isProcessingQuery = false;
 
+  String _resolvedSpeechLocale = 'en_US';
   double _soundLevel = 0.0;
   String _liveTranscript = '';
   String _aiCaption = '';
+  String _debugHint = '';
   int _callSeconds = 0;
 
   Timer? _callTimer;
-  Timer? _blinkTimer;
   Timer? _restartListenTimer;
 
   @override
@@ -72,12 +73,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
       duration: const Duration(milliseconds: 280),
     )..repeat(reverse: true);
 
-    _blinkCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 170),
-    );
-
-    _scheduleNextBlink();
     _callTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && _callActive) {
         setState(() => _callSeconds++);
@@ -87,20 +82,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     _startCall();
   }
 
-  void _scheduleNextBlink() {
-    _blinkTimer?.cancel();
-    final delayMs = 2600 + math.Random().nextInt(2200);
-    _blinkTimer = Timer(Duration(milliseconds: delayMs), () async {
-      if (!mounted || !_callActive) return;
-      try {
-        await _blinkCtrl.forward();
-        await _blinkCtrl.reverse();
-      } catch (_) {}
-      if (mounted && _callActive) _scheduleNextBlink();
-    });
-  }
-
-  String _localeForSpeech(String code) {
+  String _preferredLocaleTag(String code) {
     switch (code) {
       case 'ur':
       case 'ur_Latn':
@@ -168,27 +150,63 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
 
   Future<void> _configureTts() async {
     try {
-      await _tts.setLanguage(_localeForSpeech(widget.languageCode));
+      await _tts.setLanguage(_preferredLocaleTag(widget.languageCode));
       await _tts.setSpeechRate(0.49);
       await _tts.setVolume(1.0);
       await _tts.setPitch(0.95);
       await _tts.awaitSpeakCompletion(true);
-    } catch (_) {}
+    } catch (_) {
+      try {
+        await _tts.setLanguage('en-US');
+      } catch (_) {}
+    }
   }
 
   Future<void> _initSpeech() async {
     try {
       _sttReady = await _speech.initialize(
         onStatus: _handleSpeechStatus,
-        onError: (_) {
-          if (!mounted || !_callActive || _muted) return;
-          if (_state == _VoiceState.listening) {
-            _queueRestartListening(delayMs: 900);
-          }
-        },
+        onError: _handleSpeechError,
       );
-    } catch (_) {
+
+      if (_sttReady) {
+        final desired = _preferredLocaleTag(widget.languageCode)
+            .toLowerCase()
+            .replaceAll('-', '_');
+        final desiredLang = desired.split('_').first;
+
+        final locales = await _speech.locales();
+        String? exact;
+        String? sameLang;
+        String? english;
+
+        for (final loc in locales) {
+          final id = loc.localeId.toLowerCase().replaceAll('-', '_');
+          if (id == desired) exact ??= loc.localeId;
+          if (id.startsWith('${desiredLang}_')) sameLang ??= loc.localeId;
+          if (id.startsWith('en_')) english ??= loc.localeId;
+        }
+
+        _resolvedSpeechLocale =
+            exact ?? sameLang ?? english ?? (locales.isNotEmpty ? locales.first.localeId : 'en_US');
+      }
+    } catch (e) {
       _sttReady = false;
+      _debugHint = 'Mic init error: $e';
+    }
+  }
+
+  void _handleSpeechError(SpeechRecognitionError error) {
+    if (!mounted || !_callActive || _muted || _isProcessingQuery) return;
+    if (_state == _VoiceState.listening) {
+      if (error.errorMsg == 'error_permission') {
+        setState(() {
+          _state = _VoiceState.error;
+          _aiCaption = 'Please allow Microphone permission in Phone Settings.';
+        });
+        return;
+      }
+      _queueRestartListening(delayMs: 900);
     }
   }
 
@@ -196,11 +214,11 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     if (!mounted || !_callActive || _muted || _isProcessingQuery) return;
     if ((status == 'done' || status == 'notListening') &&
         _state == _VoiceState.listening) {
-      _queueRestartListening(delayMs: 500);
+      _queueRestartListening(delayMs: 550);
     }
   }
 
-  void _queueRestartListening({int delayMs = 450}) {
+  void _queueRestartListening({int delayMs = 500}) {
     _restartListenTimer?.cancel();
     _restartListenTimer = Timer(Duration(milliseconds: delayMs), () {
       if (!mounted || !_callActive || _muted || _isProcessingQuery) return;
@@ -215,11 +233,14 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     await _initSpeech();
     if (!mounted || !_callActive) return;
 
-    // Auto welcome greeting first — mic opens automatically right after!
-    final welcome = _welcomeMessage();
-    await _speakText(welcome);
-
+    // 1. Speak short smart welcome greeting first
+    await _speakText(_welcomeMessage());
     if (!mounted || !_callActive) return;
+
+    // 2. Give Android audio focus 350ms to release cleanly before opening Mic!
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (!mounted || !_callActive) return;
+
     if (!_muted) {
       await _startListening();
     } else {
@@ -238,11 +259,15 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     setState(() {
       _state = _VoiceState.speaking;
       _aiCaption = text;
+      _debugHint = '';
       _soundLevel = 0.0;
     });
 
     try {
-      await _tts.speak(text);
+      await _tts.speak(text).timeout(
+            const Duration(seconds: 12),
+            onTimeout: () => 0,
+          );
     } catch (_) {}
   }
 
@@ -257,8 +282,9 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     if (!_sttReady) {
       setState(() {
         _state = _VoiceState.error;
-        _aiCaption =
-            'Microphone permission is needed. Please allow Mic access in settings.';
+        _aiCaption = _debugHint.isNotEmpty
+            ? _debugHint
+            : 'Microphone permission is needed. Please allow Mic access.';
       });
       return;
     }
@@ -266,6 +292,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     setState(() {
       _state = _VoiceState.listening;
       _liveTranscript = '';
+      _debugHint = 'Listening ($_resolvedSpeechLocale)';
     });
 
     try {
@@ -276,7 +303,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
           final norm = ((level + 2.0) / 12.0).clamp(0.0, 1.0);
           setState(() => _soundLevel = norm);
         },
-        localeId: _localeForSpeech(widget.languageCode),
+        localeId: _resolvedSpeechLocale,
         listenFor: const Duration(seconds: 30),
         pauseFor: const Duration(seconds: 2),
         listenOptions: SpeechListenOptions(
@@ -287,7 +314,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
       );
     } catch (_) {
       if (mounted && _callActive && !_muted) {
-        _queueRestartListening(delayMs: 800);
+        _queueRestartListening(delayMs: 850);
       }
     }
   }
@@ -310,7 +337,10 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
       _isProcessingQuery = false;
 
       if (mounted && _callActive && !_muted) {
-        await _startListening();
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        if (mounted && _callActive && !_muted) {
+          await _startListening();
+        }
       }
     }
   }
@@ -332,13 +362,13 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
 
     setState(() {
       _state = _VoiceState.thinking;
+      _debugHint = '';
       _soundLevel = 0.0;
     });
 
     final lang = AppTranslations.getLanguage(widget.languageCode);
     final userName = widget.user?.name ?? 'farmer';
 
-    // Connected to app features so the AI answers questions about FarmAI itself too!
     final contextPrompt =
         'User "$userName" is on a live FarmAI voice call. '
         'Reply in 1 to 3 very short, warm, spoken plain sentences (no bullets or symbols). '
@@ -363,9 +393,9 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
       SoundService.play(SoundEffect.error);
       setState(() {
         _state = _VoiceState.error;
-        _aiCaption = 'Could not reach FarmAI right now. Please try again.';
+        _aiCaption = e.toString();
       });
-      await Future<void>.delayed(const Duration(seconds: 2));
+      await Future<void>.delayed(const Duration(seconds: 3));
     }
   }
 
@@ -399,7 +429,8 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     if (!mounted || !_callActive) return;
     setState(() => _muted = false);
     if (!_isProcessingQuery) {
-      await _startListening();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (mounted && _callActive) await _startListening();
     }
   }
 
@@ -407,7 +438,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     if (!_callActive) return;
     _callActive = false;
     _restartListenTimer?.cancel();
-    _blinkTimer?.cancel();
     _callTimer?.cancel();
     SoundService.play(SoundEffect.delete);
 
@@ -426,7 +456,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
   void dispose() {
     _callActive = false;
     _restartListenTimer?.cancel();
-    _blinkTimer?.cancel();
     _callTimer?.cancel();
     try {
       _speech.stop();
@@ -437,7 +466,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     } catch (_) {}
     _orbitCtrl.dispose();
     _talkCtrl.dispose();
-    _blinkCtrl.dispose();
     super.dispose();
   }
 
@@ -505,7 +533,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
       case _VoiceState.muted:
         return 'MIC MUTED';
       case _VoiceState.error:
-        return 'CHECK MIC / NETWORK';
+        return 'CHECK MIC / SERVER';
     }
   }
 
@@ -535,7 +563,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
         child: SafeArea(
           child: Column(
             children: [
-              // Top Call Header
+              // Top Status Header
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
                 child: Row(
@@ -598,43 +626,42 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                 ),
               ),
               Text(
-                'AJM App Labs Voice Assistant',
+                _debugHint.isNotEmpty
+                    ? _debugHint
+                    : 'AJM App Labs Voice Assistant',
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.68),
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
 
-              // === 3D ANIMATED TALKING HEAD WITH COLORFUL AURA RINGS ===
+              // === PURE ANIMATED 3D HEAD (No eye/lip overlays!) + COLORFUL AURA RINGS ===
               Expanded(
                 child: Center(
                   child: AnimatedBuilder(
-                    animation: Listenable.merge(
-                      [_orbitCtrl, _talkCtrl, _blinkCtrl],
-                    ),
+                    animation: Listenable.merge([_orbitCtrl, _talkCtrl]),
                     builder: (context, _) {
                       final orbit = _orbitCtrl.value * math.pi * 2;
                       final talkWave = _state == _VoiceState.speaking
                           ? Curves.easeInOut.transform(_talkCtrl.value)
                           : 0.0;
-                      final breath =
-                          (math.sin(orbit) + 1) * 0.5; // 0..1 smooth pulse
+                      final breath = (math.sin(orbit) + 1) * 0.5;
 
                       final activeBoost = _state == _VoiceState.listening
                           ? _soundLevel
                           : (_state == _VoiceState.speaking
-                              ? talkWave * 0.85
+                              ? talkWave * 0.88
                               : breath * 0.35);
 
                       final headTilt = _state == _VoiceState.thinking
-                          ? math.sin(orbit) * 0.05
+                          ? math.sin(orbit) * 0.06
                           : (_state == _VoiceState.speaking
-                              ? math.sin(talkWave * math.pi) * 0.025
-                              : 0.0);
-                      final headFloatY =
-                          math.sin(orbit) * (_state == _VoiceState.speaking ? -6 : -4);
-                      final headScale = 1.0 + (activeBoost * 0.035);
+                              ? math.sin(talkWave * math.pi) * 0.03
+                              : math.sin(orbit) * 0.015);
+                      final headFloatY = math.sin(orbit) *
+                          (_state == _VoiceState.speaking ? -8 : -5);
+                      final headScale = 1.0 + (activeBoost * 0.055);
 
                       return SizedBox(
                         width: 310,
@@ -642,7 +669,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            // Colorful Rotating Multi-Angle Aura Painter
                             CustomPaint(
                               size: const Size(310, 310),
                               painter: _VoiceAuraPainter(
@@ -653,47 +679,21 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                                 isThinking: _state == _VoiceState.thinking,
                               ),
                             ),
-
-                            // Animated 3D Vet Head + Eyelids + Lip Pulse + Earpiece LED
                             Transform.translate(
                               offset: Offset(0, headFloatY),
                               child: Transform.rotate(
                                 angle: headTilt,
                                 child: Transform.scale(
                                   scale: headScale,
-                                  child: SizedBox(
-                                    width: 240,
-                                    height: 240,
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        Image.asset(
-                                          'assets/images/ai_head.png',
-                                          fit: BoxFit.contain,
-                                          gaplessPlayback: true,
-                                          errorBuilder: (_, __, ___) =>
-                                              const Center(
-                                            child: Text(
-                                              '🧑‍⚕️',
-                                              style: TextStyle(fontSize: 110),
-                                            ),
-                                          ),
-                                        ),
-
-                                        // Live Blinking Eyelids & Speaking Mouth & Earpiece Mic Glow
-                                        CustomPaint(
-                                          painter: _FaceOverlayPainter(
-                                            blink: _blinkCtrl.value,
-                                            mouthOpen: talkWave,
-                                            isListening:
-                                                _state == _VoiceState.listening,
-                                            isSpeaking:
-                                                _state == _VoiceState.speaking,
-                                            glowColor: primary,
-                                            pulse: breath,
-                                          ),
-                                        ),
-                                      ],
+                                  child: Image.asset(
+                                    'assets/images/ai_head.png',
+                                    width: 238,
+                                    height: 238,
+                                    fit: BoxFit.contain,
+                                    gaplessPlayback: true,
+                                    errorBuilder: (_, __, ___) => const Text(
+                                      '🧑‍⚕️',
+                                      style: TextStyle(fontSize: 110),
                                     ),
                                   ),
                                 ),
@@ -737,7 +737,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                         return Container(
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           width: 5,
-                          height: (amp.clamp(0.14, 1.0) * 32),
+                          height: amp.clamp(0.14, 1.0) * 32,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
                             gradient: LinearGradient(
@@ -754,7 +754,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
               ),
               const SizedBox(height: 14),
 
-              // Live Spoken / AI Caption Glass Card
+              // Live Caption Glass Card
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.symmetric(horizontal: 18),
@@ -771,11 +771,9 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                   ),
                 ),
                 child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      if (_state == _VoiceState.listening &&
-                          _liveTranscript.isNotEmpty)
-                        Text(
+                  child: _state == _VoiceState.listening &&
+                          _liveTranscript.isNotEmpty
+                      ? Text(
                           '“$_liveTranscript”',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -784,8 +782,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                             fontWeight: FontWeight.w700,
                           ),
                         )
-                      else
-                        Text(
+                      : Text(
                           _aiCaption.isNotEmpty
                               ? _aiCaption
                               : 'Speak naturally — your FarmAI Vet is listening...',
@@ -797,30 +794,26 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                    ],
-                  ),
                 ),
               ),
               const SizedBox(height: 22),
 
-              // Bottom Call Controls (Mute | END CALL | Interrupt/Speak)
+              // Bottom Call Controls (Mute | END CALL | Speak/Retry Mic)
               Padding(
                 padding: const EdgeInsets.fromLTRB(28, 0, 28, 28),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
                     _CallRoundButton(
-                      icon: _muted
-                          ? Icons.mic_off_rounded
-                          : Icons.mic_rounded,
+                      icon: _muted ? Icons.mic_off_rounded : Icons.mic_rounded,
                       bgColor: _muted
                           ? Colors.white
                           : Colors.white.withValues(alpha: 0.16),
-                      iconColor: _muted ? const Color(0xFF0F172A) : Colors.white,
+                      iconColor:
+                          _muted ? const Color(0xFF0F172A) : Colors.white,
                       size: 58,
                       onTap: _toggleMute,
                     ),
-                    // Big Red Hang Up Button (immediately turns mic OFF!)
                     _CallRoundButton(
                       icon: Icons.call_end_rounded,
                       bgColor: const Color(0xFFDC2626),
@@ -911,7 +904,6 @@ class _VoiceAuraPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
 
-    // Soft radial ambient glow behind character head
     final glowRadius = 112 + (energy * 42);
     final glowPaint = Paint()
       ..shader = RadialGradient(
@@ -923,7 +915,6 @@ class _VoiceAuraPainter extends CustomPainter {
       ).createShader(Rect.fromCircle(center: center, radius: glowRadius));
     canvas.drawCircle(center, glowRadius, glowPaint);
 
-    // Expanding sonar wave rings
     for (var i = 0; i < 2; i++) {
       final waveRadius = 118 + (i * 22) + (energy * 26);
       final ringPaint = Paint()
@@ -935,7 +926,6 @@ class _VoiceAuraPainter extends CustomPainter {
       canvas.drawCircle(center, waveRadius, ringPaint);
     }
 
-    // Rotating colorful gradient arc ring (fast orbital feel in Thinking state!)
     final arcRect = Rect.fromCircle(center: center, radius: 130);
     final sweepPaint = Paint()
       ..shader = SweepGradient(
@@ -967,101 +957,4 @@ class _VoiceAuraPainter extends CustomPainter {
       oldDelegate.energy != energy ||
       oldDelegate.primaryColor != primaryColor ||
       oldDelegate.isThinking != isThinking;
-}
-
-class _FaceOverlayPainter extends CustomPainter {
-  final double blink;
-  final double mouthOpen;
-  final bool isListening;
-  final bool isSpeaking;
-  final Color glowColor;
-  final double pulse;
-
-  _FaceOverlayPainter({
-    required this.blink,
-    required this.mouthOpen,
-    required this.isListening,
-    required this.isSpeaking,
-    required this.glowColor,
-    required this.pulse,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    // 1. Live Blinking Eyelids aligned to ai_head.png round glasses
-    if (blink > 0.04) {
-      final lidPaint = Paint()..color = const Color(0xFFE7A280);
-      final lashPaint = Paint()
-        ..color = const Color(0xFF5A3727)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
-        ..strokeCap = StrokeCap.round;
-
-      final eyeCenters = [
-        Offset(w * 0.415, h * 0.432),
-        Offset(w * 0.585, h * 0.432),
-      ];
-      final lidHeight = h * 0.082 * blink;
-      final lidWidth = w * 0.095;
-
-      for (final c in eyeCenters) {
-        final rect = Rect.fromCenter(
-          center: c,
-          width: lidWidth,
-          height: lidHeight,
-        );
-        canvas.drawOval(rect, lidPaint);
-        canvas.drawLine(
-          Offset(c.dx - lidWidth * 0.42, c.dy + lidHeight * 0.05),
-          Offset(c.dx + lidWidth * 0.42, c.dy + lidHeight * 0.05),
-          lashPaint,
-        );
-      }
-    }
-
-    // 2. Subtle Animated Speaking Mouth Pulse right beneath the white mustache
-    if (isSpeaking && mouthOpen > 0.08) {
-      final mouthCenter = Offset(w * 0.498, h * 0.616);
-      final mouthW = w * (0.095 + mouthOpen * 0.025);
-      final mouthH = h * (0.012 + mouthOpen * 0.042);
-
-      final innerMouth = Paint()..color = const Color(0xFF7F1D1D);
-      final lipOutline = Paint()
-        ..color = const Color(0xFFC24136).withValues(alpha: 0.65)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6;
-
-      final rect = Rect.fromCenter(
-        center: mouthCenter,
-        width: mouthW,
-        height: mouthH,
-      );
-      canvas.drawOval(rect, innerMouth);
-      canvas.drawOval(rect, lipOutline);
-    }
-
-    // 3. Live Glowing Earpiece Mic LED on Grandpa Vet's green ear-mic!
-    final micPos = Offset(w * 0.785, h * 0.482);
-    final ledRadius = isListening ? (5.5 + pulse * 4.5) : 3.5;
-    final ledPaint = Paint()
-      ..color = (isListening ? const Color(0xFF38BDF8) : glowColor)
-          .withValues(alpha: isListening ? 0.55 + pulse * 0.35 : 0.4);
-    canvas.drawCircle(micPos, ledRadius, ledPaint);
-
-    final corePaint = Paint()
-      ..color = isListening ? const Color(0xFFE0F2FE) : glowColor;
-    canvas.drawCircle(micPos, isListening ? 3.2 : 2.0, corePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _FaceOverlayPainter oldDelegate) =>
-      oldDelegate.blink != blink ||
-      oldDelegate.mouthOpen != mouthOpen ||
-      oldDelegate.isListening != isListening ||
-      oldDelegate.isSpeaking != isSpeaking ||
-      oldDelegate.pulse != pulse ||
-      oldDelegate.glowColor != glowColor;
 }
