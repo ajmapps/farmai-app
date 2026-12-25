@@ -46,11 +46,27 @@ jobs:
           with open(path, "r", encoding="utf-8") as f:
               content = f.read()
 
-          perm = '<uses-permission android:name="android.permission.INTERNET"/>'
-          if perm not in content:
-              content = content.replace("<application", f"    {perm}\n    <application", 1)
+          for perm in [
+              '<uses-permission android:name="android.permission.INTERNET"/>',
+              '<uses-permission android:name="android.permission.RECORD_AUDIO"/>',
+          ]:
+              if perm not in content:
+                  content = content.replace("<application", f"    {perm}\n    <application", 1)
 
           content = content.replace('android:label="farmai"', 'android:label="FarmAI"')
+
+          extra_intents = """        <intent>
+              <action android:name="android.speech.RecognitionService"/>
+          </intent>
+          <intent>
+              <action android:name="android.intent.action.TTS_SERVICE"/>
+          </intent>"""
+
+          if "android.speech.RecognitionService" not in content:
+              if "<queries>" in content:
+                  content = content.replace("<queries>", "<queries>\n" + extra_intents, 1)
+              else:
+                  content = content.replace("</manifest>", f"    <queries>\n{extra_intents}\n    </queries>\n</manifest>", 1)
 
           with open(path, "w", encoding="utf-8") as f:
               f.write(content)
