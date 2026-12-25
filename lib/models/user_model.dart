@@ -41,19 +41,22 @@ class FarmUser {
   final String sessionToken;
   final String profileImageBase64;
 
-  const FarmUser({
+  /// Cached once at construction so Flutter never re-decodes / flickers the avatar.
+  final Uint8List? profileImageBytes;
+
+  FarmUser({
     required this.objectId,
     required this.name,
     required this.email,
     required this.country,
     required this.sessionToken,
     this.profileImageBase64 = '',
-  });
+  }) : profileImageBytes = _decodeBase64Safe(profileImageBase64);
 
-  Uint8List? get profileImageBytes {
-    if (profileImageBase64.isEmpty) return null;
+  static Uint8List? _decodeBase64Safe(String raw) {
+    if (raw.isEmpty) return null;
     try {
-      return base64Decode(profileImageBase64);
+      return base64Decode(raw);
     } catch (_) {
       return null;
     }
