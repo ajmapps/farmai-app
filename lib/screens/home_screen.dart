@@ -2,33 +2,175 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_translations.dart';
 import '../models/livestock_models.dart';
-import '../widgets/animal_illustration.dart';
+import '../models/user_model.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final String languageCode;
+  final FarmUser? user;
+  final VoidCallback onOpenSettings;
+  final VoidCallback onOpenLanguagePicker;
+  final VoidCallback onOpenAuth;
+  final VoidCallback onOpenProfile;
   final void Function(String animalKey, String? starterPrompt) onAskAI;
   final VoidCallback onOpenEggTracker;
 
   const HomeScreen({
     super.key,
     required this.languageCode,
+    required this.user,
+    required this.onOpenSettings,
+    required this.onOpenLanguagePicker,
+    required this.onOpenAuth,
+    required this.onOpenProfile,
     required this.onAskAI,
     required this.onOpenEggTracker,
   });
 
-  String _tr(String key) => AppTranslations.t(languageCode, key);
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
 
-  void _showAnimalSheet(BuildContext context, LivestockProfile profile) {
+class _HomeScreenState extends State<HomeScreen> {
+  bool _showAllAnimals = false;
+
+  String _tr(String key) => AppTranslations.t(widget.languageCode, key);
+
+  String _assetForAnimal(String key) => 'assets/images/$key.png';
+
+  List<Color> _cardGradient(String key) {
+    switch (key) {
+      case 'hen':
+        return const [Color(0xFFFFF8D6), Color(0xFFFFD54F)];
+      case 'rooster':
+        return const [Color(0xFFE0F4FF), Color(0xFF60B8FF)];
+      case 'goat':
+        return const [Color(0xFFF3E8FF), Color(0xFFC084FC)];
+      case 'cow':
+        return const [Color(0xFFE6FDE4), Color(0xFF70DB68)];
+      case 'sheep':
+        return const [Color(0xFFFFE4EC), Color(0xFFF9A8D4)];
+      case 'buffalo':
+        return const [Color(0xFFE2E8F0), Color(0xFF94A3B8)];
+      case 'duck':
+        return const [Color(0xFFE0F2FE), Color(0xFF38BDF8)];
+      default:
+        return const [Color(0xFFFFF8D6), Color(0xFFFFD54F)];
+    }
+  }
+
+  Color _cardBorderColor(String key) {
+    switch (key) {
+      case 'hen':
+        return const Color(0xFFF59E0B);
+      case 'rooster':
+        return const Color(0xFF0284C7);
+      case 'goat':
+        return const Color(0xFF9333EA);
+      case 'cow':
+        return const Color(0xFF16A34A);
+      case 'sheep':
+        return const Color(0xFFDB2777);
+      case 'buffalo':
+        return const Color(0xFF475569);
+      case 'duck':
+        return const Color(0xFF0369A1);
+      default:
+        return const Color(0xFFF59E0B);
+    }
+  }
+
+  Color _cardButtonColor(String key) {
+    switch (key) {
+      case 'hen':
+        return const Color(0xFF16A34A);
+      case 'rooster':
+        return const Color(0xFF0284C7);
+      case 'goat':
+        return const Color(0xFF7C3AED);
+      case 'cow':
+        return const Color(0xFF15803D);
+      case 'sheep':
+        return const Color(0xFFDB2777);
+      case 'buffalo':
+        return const Color(0xFF334155);
+      case 'duck':
+        return const Color(0xFF0284C7);
+      default:
+        return const Color(0xFF16A34A);
+    }
+  }
+
+  void _showCareScheduleSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return Container(
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF15241B) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade400,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Daily Halal Farm Care Schedule',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              const _ScheduleRow(
+                time: '06:30 AM',
+                task: 'Fresh water, clean feeders & morning flock check',
+                icon: Icons.wb_sunny_rounded,
+                color: Color(0xFFF59E0B),
+              ),
+              const _ScheduleRow(
+                time: '12:00 PM',
+                task: 'Shade, cool water & egg collection (turn incubator eggs)',
+                icon: Icons.egg_rounded,
+                color: Color(0xFF0284C7),
+              ),
+              const _ScheduleRow(
+                time: '05:30 PM',
+                task: 'Evening green fodder, milking hygiene & coop lockdown',
+                icon: Icons.nightlight_round,
+                color: Color(0xFF15803D),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showAnimalSheet(LivestockProfile profile) {
     final name = _tr(profile.key);
+    final borderColor = _cardBorderColor(profile.key);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF15241B) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           ),
           padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
           child: SafeArea(
@@ -40,35 +182,56 @@ class HomeScreen extends StatelessWidget {
                   width: 44,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: Colors.grey.shade400,
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                const SizedBox(height: 18),
-                AnimatedAnimalIllustration(profile: profile, size: 92),
+                const SizedBox(height: 14),
+                Container(
+                  width: 112,
+                  height: 112,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      colors: _cardGradient(profile.key),
+                    ),
+                    border: Border.all(color: borderColor, width: 2.5),
+                  ),
+                  child: Image.asset(
+                    _assetForAnimal(profile.key),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => Center(
+                      child: Text(
+                        profile.emoji,
+                        style: const TextStyle(fontSize: 52),
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Text(
                   name,
                   style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: _InfoPill(
+                      child: _MetricPill(
                         icon: Icons.thermostat_rounded,
                         label: _tr('normal_temp'),
                         value: profile.normalTempRange,
-                        color: profile.primaryColor,
+                        color: borderColor,
                       ),
                     ),
                     if (profile.canHatchEggs) ...[
                       const SizedBox(width: 10),
                       Expanded(
-                        child: _InfoPill(
+                        child: _MetricPill(
                           icon: Icons.egg_rounded,
                           label: _tr('hatch_days_label'),
                           value: '${profile.incubationDays} ${_tr('days')}',
@@ -78,34 +241,17 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: profile.accentColor.withValues(alpha: 0.65),
+                    color: borderColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.tips_and_updates_rounded,
-                        color: profile.primaryColor,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _tr(profile.housingTipKey),
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            height: 1.45,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    _tr(profile.housingTipKey),
+                    style: const TextStyle(fontSize: 13.5, height: 1.45),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -116,14 +262,14 @@ class HomeScreen extends StatelessWidget {
                         child: OutlinedButton.icon(
                           onPressed: () {
                             Navigator.pop(ctx);
-                            onOpenEggTracker();
+                            widget.onOpenEggTracker();
                           },
                           icon: const Icon(Icons.timer_rounded),
                           label: Text(_tr('tab_hatch')),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(16),
                             ),
                           ),
                         ),
@@ -134,15 +280,15 @@ class HomeScreen extends StatelessWidget {
                       child: FilledButton.icon(
                         onPressed: () {
                           Navigator.pop(ctx);
-                          onAskAI(profile.key, null);
+                          widget.onAskAI(profile.key, null);
                         },
                         icon: const Icon(Icons.auto_awesome_rounded),
                         label: Text('${_tr('ask_ai_about')} $name'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: profile.primaryColor,
+                          backgroundColor: _cardButtonColor(profile.key),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                         ),
                       ),
@@ -159,236 +305,1021 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final lang = AppTranslations.getLanguage(widget.languageCode);
+    final user = widget.user;
+    final avatarBytes = user?.profileImageBytes;
+    final visibleAnimals = _showAllAnimals
+        ? kHalalLivestock
+        : kHalalLivestock.take(4).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      children: [
-        // Hero Banner
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF0F766E),
-                Color(0xFF15803D),
-              ],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0F766E).withValues(alpha: 0.25),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.verified_rounded,
-                      size: 15,
-                      color: Color(0xFFFDE68A),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _tr('halal_badge'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                _tr('hero_greeting'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  height: 1.25,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _tr('app_subtitle'),
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.88),
-                  fontSize: 13.5,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isDark
+              ? const [Color(0xFF0E2115), Color(0xFF102A1A)]
+              : const [Color(0xFF79C93E), Color(0xFF5FB82F), Color(0xFF7BD344)],
+        ),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Column(
+          children: [
+            // === TOP HERO BANNER (Exact Screenshot 2 Style!) ===
+            SizedBox(
+              height: 318,
+              width: double.infinity,
+              child: Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  FilledButton.icon(
-                    onPressed: () => onAskAI('general', null),
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                    label: Text(_tr('hero_cta')),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0F766E),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+                  // Hero 3D Farmer Background Image
+                  Positioned.fill(
+                    bottom: 24,
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(22),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                      child: Image.asset(
+                        'assets/images/hero_bg.png',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                        errorBuilder: (_, __, ___) => Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF38BDF8), Color(0xFF4ADE80)],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: onOpenEggTracker,
-                    icon: const Icon(Icons.egg_alt_rounded, size: 18),
-                    label: Text(_tr('tab_hatch')),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.65),
+
+                  // Soft sky readability scrim at very top
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 112,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withValues(alpha: 0.22),
+                            Colors.transparent,
+                          ],
+                        ),
                       ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
+                    ),
+                  ),
+
+                  // Floating Top App Bar (Logo + Language Pill + Settings Gear)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                        child: Row(
+                          children: [
+                            // Barn App Icon
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.28),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.asset(
+                                  'assets/images/app_icon.png',
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Center(
+                                    child: Text('🐓'),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            // Glossy Outlined FarmAI Wordmark
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                RichText(
+                                  text: TextSpan(
+                                    style: TextStyle(
+                                      fontSize: 23,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.0,
+                                      shadows: [
+                                        Shadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.72),
+                                          offset: const Offset(0, 2),
+                                          blurRadius: 4,
+                                        ),
+                                      ],
+                                    ),
+                                    children: const [
+                                      TextSpan(
+                                        text: 'Farm',
+                                        style: TextStyle(color: Colors.white),
+                                      ),
+                                      TextSpan(
+                                        text: 'AI',
+                                        style: TextStyle(
+                                          color: Color(0xFFFFE042),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  'Ajm Apps',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    shadows: [
+                                      Shadow(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.8),
+                                        offset: const Offset(0, 1),
+                                        blurRadius: 3,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const Spacer(),
+
+                            // Glossy White Language Pill
+                            GestureDetector(
+                              onTap: widget.onOpenLanguagePicker,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.94),
+                                  borderRadius: BorderRadius.circular(22),
+                                  border: Border.all(
+                                    color: const Color(0xFF0284C7)
+                                        .withValues(alpha: 0.3),
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.2),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      lang.flag,
+                                      style: const TextStyle(fontSize: 15),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      lang.code.split('_').first.toUpperCase(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 12,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.arrow_drop_down_rounded,
+                                      size: 18,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+
+                            // Glossy Circular Settings Button
+                            GestureDetector(
+                              onTap: widget.onOpenSettings,
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Color(0xFF0C4A6E),
+                                      Color(0xFF082F49),
+                                    ],
+                                  ),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                    width: 1.5,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black
+                                          .withValues(alpha: 0.3),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.settings_rounded,
+                                  color: Colors.white,
+                                  size: 21,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+
+                  // Logged-in User Profile Picture + Name Pill inside Hero Top Banner
+                  PositionedDirectional(
+                    top: 94,
+                    start: 12,
+                    child: GestureDetector(
+                      onTap: user != null
+                          ? widget.onOpenProfile
+                          : widget.onOpenAuth,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.48),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: const Color(0xFFFDE047),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFF16A34A),
+                                image: avatarBytes != null
+                                    ? DecorationImage(
+                                        image: MemoryImage(avatarBytes),
+                                        fit: BoxFit.cover,
+                                      )
+                                    : null,
+                              ),
+                              child: avatarBytes == null
+                                  ? Icon(
+                                      user != null
+                                          ? Icons.person_rounded
+                                          : Icons.login_rounded,
+                                      size: 16,
+                                      color: Colors.white,
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 7),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 130),
+                              child: Text(
+                                user != null ? user.name : 'Sign In',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Wooden Signboard on Right Side of Hero
+                  PositionedDirectional(
+                    top: 122,
+                    end: 10,
+                    child: Transform.rotate(
+                      angle: -0.05,
+                      child: Container(
+                        width: 176,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0xFFA06332),
+                              Color(0xFF70401A),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: const Color(0xFF4A280E),
+                            width: 2.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.32),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              _tr('hero_greeting'),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: TextStyle(
+                                color: const Color(0xFFFFF59D),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13.5,
+                                height: 1.15,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black.withValues(alpha: 0.7),
+                                    offset: const Offset(0, 1.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF3E220D)
+                                    .withValues(alpha: 0.6),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                _tr('app_subtitle'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Big Glossy 3D Green CTA Pill Overlapping Hero Bottom
+                  Positioned(
+                    left: 34,
+                    right: 34,
+                    bottom: 0,
+                    child: GestureDetector(
+                      onTap: () => widget.onAskAI('general', null),
+                      child: Container(
+                        height: 52,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0xFF5CE639),
+                              Color(0xFF149E1D),
+                              Color(0xFF0A6E12),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(
+                            color: const Color(0xFFD9FF8C),
+                            width: 2.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.34),
+                              blurRadius: 10,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.auto_awesome_rounded,
+                              color: Color(0xFFFFEE58),
+                              size: 24,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                _tr('hero_cta'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 17,
+                                  shadows: [
+                                    Shadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.45),
+                                      offset: const Offset(0, 1.5),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: Colors.white,
+                              size: 26,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 22),
+            ),
+            const SizedBox(height: 14),
 
-        // Section Header
-        Text(
-          _tr('livestock_section'),
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          _tr('tap_for_ai'),
-          style: TextStyle(
-            fontSize: 12.5,
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Animated 100% Halal Livestock Grid
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: kHalalLivestock.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 0.96,
-          ),
-          itemBuilder: (context, index) {
-            final animal = kHalalLivestock[index];
-            return Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              elevation: 0,
-              child: InkWell(
-                onTap: () => _showAnimalSheet(context, animal),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: animal.primaryColor.withValues(alpha: 0.16),
+            // === 4 GLOSSY QUICK-ACTION TILES ===
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _QuickFeatureTile(
+                      imagePath: 'assets/images/icon_schedule.png',
+                      fallbackIcon: Icons.calendar_month_rounded,
+                      label: 'Care\nSchedule',
+                      bgColors: const [Color(0xFFE0F2FE), Color(0xFF93C5FD)],
+                      borderColor: const Color(0xFF2563EB),
+                      onTap: _showCareScheduleSheet,
                     ),
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      AnimatedAnimalIllustration(
-                        profile: animal,
-                        size: 78,
-                        staggerIndex: index,
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: _QuickFeatureTile(
+                      imagePath: 'assets/images/icon_health.png',
+                      fallbackIcon: Icons.monitor_heart_rounded,
+                      label: 'Health\nChecker',
+                      bgColors: const [Color(0xFFDCFCE7), Color(0xFF86EFAC)],
+                      borderColor: const Color(0xFF16A34A),
+                      onTap: () => widget.onAskAI(
+                        'general',
+                        'Give me a quick livestock health checklist for fever and weakness.',
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        _tr(animal.key),
-                        style: const TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: _QuickFeatureTile(
+                      imagePath: 'assets/images/icon_egg.png',
+                      fallbackIcon: Icons.egg_rounded,
+                      label: _tr('tab_hatch'),
+                      bgColors: const [Color(0xFFFEF9C3), Color(0xFFFDE047)],
+                      borderColor: const Color(0xFFCA8A04),
+                      onTap: widget.onOpenEggTracker,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: _QuickFeatureTile(
+                      imagePath: 'assets/images/icon_tips.png',
+                      fallbackIcon: Icons.eco_rounded,
+                      label: 'Farming\nTips',
+                      bgColors: const [Color(0xFFF3E8FF), Color(0xFFD8B4FE)],
+                      borderColor: const Color(0xFF7C3AED),
+                      onTap: () => widget.onAskAI(
+                        'general',
+                        'Share 3 short smart tips to keep poultry, goats, and dairy cows healthy.',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // === WOODEN SECTION BANNER + VIEW ALL PILL ===
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFA06332), Color(0xFF6B3E1C)],
                         ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFF47270F),
+                          width: 2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.28),
+                            blurRadius: 6,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      if (animal.canHatchEggs)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.eco_rounded,
+                            color: Color(0xFF86EFAC),
+                            size: 18,
                           ),
-                          decoration: BoxDecoration(
-                            color: animal.accentColor,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '${animal.incubationDays} ${_tr('days')}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: animal.primaryColor,
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _tr('livestock_section'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: const Color(0xFFFFF59D),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15.5,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black.withValues(alpha: 0.7),
+                                    offset: const Offset(0, 1.5),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        )
-                      else
-                        Text(
-                          animal.normalTempRange,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () =>
+                        setState(() => _showAllAnimals = !_showAllAnimals),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFFFEE58), Color(0xFFF59E0B)],
+                        ),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: const Color(0xFFFEF9C3),
+                          width: 2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.22),
+                            blurRadius: 6,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Text(
+                        _showAllAnimals ? 'Less ←' : 'View All →',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12.5,
+                          color: Color(0xFF422006),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // === GLOSSY 3D HALAL LIVESTOCK CARDS (2x2 or All 7!) ===
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: visibleAnimals.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 1.58,
+                ),
+                itemBuilder: (context, index) {
+                  final animal = visibleAnimals[index];
+                  final subtitle = animal.canHatchEggs
+                      ? '${animal.incubationDays} ${_tr('days')}'
+                      : animal.normalTempRange;
+
+                  return _GlossyAnimalCard(
+                    name: _tr(animal.key),
+                    subtitle: subtitle,
+                    imagePath: _assetForAnimal(animal.key),
+                    emojiFallback: animal.emoji,
+                    gradientColors: _cardGradient(animal.key),
+                    borderColor: _cardBorderColor(animal.key),
+                    buttonColor: _cardButtonColor(animal.key),
+                    onTap: () => _showAnimalSheet(animal),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // === HEALTHY ANIMALS HAPPY FARM BOTTOM BANNER ===
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Container(
+                height: 76,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: const Color(0xFFFEF08A),
+                    width: 2.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.2),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        'assets/images/farm_banner.png',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFFFEF9C3), Color(0xFF86EFAC)],
+                            ),
                           ),
                         ),
+                      ),
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: AlignmentDirectional.centerStart,
+                            end: AlignmentDirectional.centerEnd,
+                            colors: [
+                              const Color(0xFFFEF9C3).withValues(alpha: 0.88),
+                              Colors.transparent,
+                            ],
+                            stops: const [0.0, 0.7],
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFF4ADE80),
+                                    Color(0xFF15803D),
+                                  ],
+                                ),
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: Colors.white, width: 2),
+                              ),
+                              child: const Icon(
+                                Icons.verified_user_rounded,
+                                color: Colors.white,
+                                size: 25,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Text(
+                                'Healthy Animals\nHappy Farm',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  height: 1.12,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF14532D),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
 
-class _InfoPill extends StatelessWidget {
+class _QuickFeatureTile extends StatelessWidget {
+  final String imagePath;
+  final IconData fallbackIcon;
+  final String label;
+  final List<Color> bgColors;
+  final Color borderColor;
+  final VoidCallback onTap;
+
+  const _QuickFeatureTile({
+    required this.imagePath,
+    required this.fallbackIcon,
+    required this.label,
+    required this.bgColors,
+    required this.borderColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 92,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: bgColors,
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white, width: 2.2),
+          boxShadow: [
+            BoxShadow(
+              color: borderColor.withValues(alpha: 0.45),
+              offset: const Offset(0, 3.5),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Image.asset(
+                imagePath,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) =>
+                    Icon(fallbackIcon, color: borderColor, size: 32),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 10.5,
+                height: 1.08,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GlossyAnimalCard extends StatelessWidget {
+  final String name;
+  final String subtitle;
+  final String imagePath;
+  final String emojiFallback;
+  final List<Color> gradientColors;
+  final Color borderColor;
+  final Color buttonColor;
+  final VoidCallback onTap;
+
+  const _GlossyAnimalCard({
+    required this.name,
+    required this.subtitle,
+    required this.imagePath,
+    required this.emojiFallback,
+    required this.gradientColors,
+    required this.borderColor,
+    required this.buttonColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: gradientColors,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white, width: 2.3),
+          boxShadow: [
+            BoxShadow(
+              color: borderColor.withValues(alpha: 0.45),
+              offset: const Offset(0, 4),
+              blurRadius: 4,
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Stack(
+            children: [
+              // Glossy Top Highlight Strip
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 36,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.55),
+                        Colors.white.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Animal 3D PNG on Start Side
+              PositionedDirectional(
+                start: -4,
+                bottom: -2,
+                top: 2,
+                width: 82,
+                child: Image.asset(
+                  imagePath,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => Center(
+                    child: Text(
+                      emojiFallback,
+                      style: const TextStyle(fontSize: 44),
+                    ),
+                  ),
+                ),
+              ),
+              // Name + Temp Badge
+              PositionedDirectional(
+                start: 74,
+                end: 8,
+                top: 12,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0F172A),
+                        height: 1.05,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.thermostat_rounded,
+                          size: 16,
+                          color: Color(0xFFDC2626),
+                        ),
+                        const SizedBox(width: 2),
+                        Expanded(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1E293B),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              // Circular Glossy Arrow Button
+              PositionedDirectional(
+                end: 8,
+                bottom: 8,
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: buttonColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.2),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricPill extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
   final Color color;
 
-  const _InfoPill({
+  const _MetricPill({
     required this.icon,
     required this.label,
     required this.value,
@@ -398,9 +1329,9 @@ class _InfoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -411,13 +1342,7 @@ class _InfoPill extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: Colors.grey.shade700,
-                  ),
-                ),
+                Text(label, style: const TextStyle(fontSize: 10.5)),
                 Text(
                   value,
                   maxLines: 1,
@@ -427,6 +1352,57 @@ class _InfoPill extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color: color,
                   ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScheduleRow extends StatelessWidget {
+  final String time;
+  final String task;
+  final IconData icon;
+  final Color color;
+
+  const _ScheduleRow({
+    required this.time,
+    required this.task,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 24),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  time,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                    color: color,
+                  ),
+                ),
+                Text(
+                  task,
+                  style: const TextStyle(fontSize: 13),
                 ),
               ],
             ),
