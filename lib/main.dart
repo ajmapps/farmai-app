@@ -12,10 +12,12 @@ import 'screens/onboarding_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/auth_service.dart';
+import 'services/sound_service.dart';
 import 'widgets/settings_sheet.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SoundService.init();
   runApp(const FarmAIApp());
 }
 
@@ -75,6 +77,7 @@ class _FarmAIAppState extends State<FarmAIApp> {
   }
 
   Future<void> _changeLanguage(String code) async {
+    SoundService.play(SoundEffect.tap);
     setState(() => _languageCode = code);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_langKey, code);
@@ -93,6 +96,7 @@ class _FarmAIAppState extends State<FarmAIApp> {
   }
 
   void _onOnboardingDone() {
+    SoundService.play(SoundEffect.success);
     setState(() {
       _onboardingDone = true;
       _stage = _AppStage.main;
@@ -196,6 +200,7 @@ class _MainShellState extends State<MainShell> {
   String _tr(String key) => AppTranslations.t(widget.languageCode, key);
 
   Future<void> _openAuth({bool signUpFirst = false, String? reason}) async {
+    SoundService.play(reason != null ? SoundEffect.warning : SoundEffect.tap);
     final result = await Navigator.push<FarmUser>(
       context,
       MaterialPageRoute(
@@ -206,6 +211,7 @@ class _MainShellState extends State<MainShell> {
       ),
     );
     if (result != null && mounted) {
+      SoundService.play(SoundEffect.success);
       widget.onUserChanged(result);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -217,6 +223,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _openProfile() {
+    SoundService.play(SoundEffect.tap);
     final user = widget.user;
     if (user == null) {
       _openAuth();
@@ -227,14 +234,21 @@ class _MainShellState extends State<MainShell> {
       MaterialPageRoute(
         builder: (_) => ProfileScreen(
           user: user,
-          onUserUpdated: (updated) => widget.onUserChanged(updated),
-          onSignedOut: () => widget.onUserChanged(null),
+          onUserUpdated: (updated) {
+            SoundService.play(SoundEffect.success);
+            widget.onUserChanged(updated);
+          },
+          onSignedOut: () {
+            SoundService.play(SoundEffect.tap);
+            widget.onUserChanged(null);
+          },
         ),
       ),
     );
   }
 
   void _openSettings() {
+    SoundService.play(SoundEffect.tap);
     showFarmSettingsSheet(
       context: context,
       user: widget.user,
@@ -245,6 +259,7 @@ class _MainShellState extends State<MainShell> {
       onOpenAuth: () => _openAuth(signUpFirst: false),
       onOpenProfile: _openProfile,
       onAccountDeleted: () {
+        SoundService.play(SoundEffect.delete);
         widget.onUserChanged(null);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -256,6 +271,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _openAskAI(String animalKey, String? starterPrompt) {
+    SoundService.play(SoundEffect.tabSwitch);
     setState(() {
       _pendingAnimalKey = animalKey;
       _pendingPrompt = starterPrompt;
@@ -265,6 +281,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _showLanguagePicker() {
+    SoundService.play(SoundEffect.tap);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -344,7 +361,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   PreferredSizeWidget? _buildTabAppBar() {
-    if (_currentTab == 0) return null; // Home uses full-bleed Hero AppBar!
+    if (_currentTab == 0) return null;
     final lang = AppTranslations.getLanguage(widget.languageCode);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -360,6 +377,7 @@ class _MainShellState extends State<MainShell> {
               width: 30,
               height: 30,
               fit: BoxFit.cover,
+              gaplessPlayback: true,
               errorBuilder: (_, __, ___) => const Text('🐓'),
             ),
           ),
@@ -417,7 +435,10 @@ class _MainShellState extends State<MainShell> {
             onOpenAuth: () => _openAuth(signUpFirst: false),
             onOpenProfile: _openProfile,
             onAskAI: _openAskAI,
-            onOpenEggTracker: () => setState(() => _currentTab = 1),
+            onOpenEggTracker: () {
+              SoundService.play(SoundEffect.tabSwitch);
+              setState(() => _currentTab = 1);
+            },
           ),
           EggTrackerScreen(
             languageCode: widget.languageCode,
@@ -450,13 +471,19 @@ class _MainShellState extends State<MainShell> {
           _tr('tab_hatch'),
           _tr('tab_ai'),
         ],
-        onTap: (index) => setState(() => _currentTab = index),
+        onTap: (index) {
+          if (index != _currentTab) {
+            SoundService.play(SoundEffect.tabSwitch);
+            setState(() => _currentTab = index);
+          } else {
+            SoundService.play(SoundEffect.tap);
+          }
+        },
       ),
     );
   }
 }
 
-/// Glossy 3D Dark-Green Bottom Navigation Bar matching the FarmAI hero design.
 class _FarmGlossyBottomBar extends StatelessWidget {
   final int currentIndex;
   final List<String> labels;
@@ -532,11 +559,7 @@ class _FarmGlossyBottomBar extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          icons[index],
-                          color: Colors.white,
-                          size: 24,
-                        ),
+                        Icon(icons[index], color: Colors.white, size: 24),
                         const SizedBox(height: 2),
                         Text(
                           labels[index],
