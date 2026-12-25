@@ -1,10 +1,10 @@
 name: farmai
 description: "FarmAI: Poultry, Dairy & Goats - 100% Halal Livestock Assistant"
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
-  sdk: '>=3.5.0 <4.0.0'
+  sdk: '>=3.7.0 <4.0.0'
 
 dependencies:
   flutter:
@@ -14,6 +14,7 @@ dependencies:
   intl: any
   http: ^1.2.2
   shared_preferences: ^2.3.0
+  image_picker: ^1.2.1
 
 dev_dependencies:
   flutter_test:
@@ -22,3 +23,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/
