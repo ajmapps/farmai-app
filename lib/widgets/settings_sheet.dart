@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_translations.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/sound_service.dart';
 
 Future<void> showFarmSettingsSheet({
   required BuildContext context,
@@ -100,11 +101,13 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
   }
 
   void _setTheme(ThemeMode mode) {
+    SoundService.play(SoundEffect.tap);
     setState(() => _themeMode = mode);
     widget.onThemeChanged(mode);
   }
 
   void _showRateDialog() {
+    SoundService.play(SoundEffect.tap);
     int stars = 5;
     showDialog<void>(
       context: context,
@@ -127,7 +130,10 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
             children: List.generate(5, (index) {
               final active = index < stars;
               return IconButton(
-                onPressed: () => setDialogState(() => stars = index + 1),
+                onPressed: () {
+                  SoundService.play(SoundEffect.tap);
+                  setDialogState(() => stars = index + 1);
+                },
                 icon: Icon(
                   active ? Icons.star_rounded : Icons.star_outline_rounded,
                   color: const Color(0xFFF59E0B),
@@ -143,6 +149,7 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                 backgroundColor: const Color(0xFF16A34A),
               ),
               onPressed: () {
+                SoundService.play(SoundEffect.success);
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -160,6 +167,7 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
   }
 
   void _showPrivacyDialog() {
+    SoundService.play(SoundEffect.tap);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -188,6 +196,7 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
   }
 
   void _showAboutDialog() {
+    SoundService.play(SoundEffect.tap);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -241,6 +250,7 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
   Future<void> _confirmDeleteAccount() async {
     final user = widget.user;
     if (user == null) return;
+    SoundService.play(SoundEffect.warning);
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -285,6 +295,7 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
       Navigator.pop(context);
       widget.onAccountDeleted();
     } catch (e) {
+      SoundService.play(SoundEffect.error);
       if (!mounted) return;
       setState(() => _deleting = false);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -332,11 +343,10 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Top Close Header
               Row(
                 children: [
                   const Icon(
@@ -346,7 +356,10 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                   ),
                   const Spacer(),
                   IconButton.filledTonal(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () {
+                      SoundService.play(SoundEffect.tap);
+                      Navigator.pop(context);
+                    },
                     icon: const Icon(Icons.close_rounded, size: 20),
                     style: IconButton.styleFrom(
                       backgroundColor: isDark
@@ -358,9 +371,7 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-
-              // Profile Card (Zero-flicker cached avatar!)
+              const SizedBox(height: 10),
               InkWell(
                 borderRadius: BorderRadius.circular(22),
                 onTap: () {
@@ -453,7 +464,8 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF16A34A).withValues(alpha: 0.14),
+                          color:
+                              const Color(0xFF16A34A).withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
@@ -468,11 +480,11 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-              // Icon-Only Theme Switcher (Default / Light / Dark)
+              // Theme Mode Switcher (Default / Light / Dark)
               Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF172D20) : Colors.white,
                   borderRadius: BorderRadius.circular(18),
@@ -508,16 +520,61 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
 
-              // Big Crisp Icon Action Grid (2x3 for generous side-drawer fit!)
+              // Sound Effects On / Off Toggle Pill
+              GestureDetector(
+                onTap: () async {
+                  await SoundService.toggle();
+                  if (mounted) setState(() {});
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF172D20) : Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: SoundService.isEnabled
+                          ? const Color(0xFF22C55E).withValues(alpha: 0.45)
+                          : Colors.grey.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        SoundService.isEnabled
+                            ? Icons.volume_up_rounded
+                            : Icons.volume_off_rounded,
+                        color: SoundService.isEnabled
+                            ? const Color(0xFF16A34A)
+                            : Colors.grey.shade500,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        SoundService.isEnabled ? 'SFX On' : 'SFX Off',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Icon Action Grid
               Expanded(
                 child: GridView.count(
                   padding: EdgeInsets.zero,
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 1.08,
+                  childAspectRatio: 1.12,
                   children: [
                     _IconActionTile(
                       icon: Icons.language_rounded,
@@ -542,6 +599,7 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                       icon: Icons.description_rounded,
                       color: const Color(0xFF7C3AED),
                       onTap: () {
+                        SoundService.play(SoundEffect.tap);
                         showLicensePage(
                           context: context,
                           applicationName: 'FarmAI',
@@ -575,9 +633,7 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                   ],
                 ),
               ),
-
-              // Subtle Footer Mark
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Center(
                 child: Text(
                   'AJM App Labs',
@@ -616,7 +672,7 @@ class _ThemePill extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 11),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
           gradient: selected
               ? const LinearGradient(
@@ -670,7 +726,7 @@ class _IconActionTile extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Icon(icon, color: color, size: 34),
+              Icon(icon, color: color, size: 32),
               if (badgeText != null)
                 Positioned(
                   top: 7,
