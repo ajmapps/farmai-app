@@ -30,12 +30,13 @@ class FarmAIService {
 
   static bool get isConfigured => _appId.isNotEmpty && _clientKey.isNotEmpty;
 
-  /// Calls Back4App Cloud Code function "askFarmAI" which securely invokes DeepSeek.
+  /// Calls Back4App Cloud Code "askFarmAI" (supports text + optional animal photo).
   static Future<String> askFarmAI({
     required String prompt,
     required String animalKey,
     required String languageName,
     required String languageCode,
+    String? imageBase64,
   }) async {
     if (!isConfigured) {
       throw const FarmAIException(
@@ -44,6 +45,20 @@ class FarmAIService {
     }
 
     final uri = Uri.parse('$_serverUrl/functions/askFarmAI');
+    final hasImage = imageBase64 != null && imageBase64.isNotEmpty;
+
+    final body = <String, dynamic>{
+      'prompt': prompt,
+      'message': prompt,
+      'question': prompt,
+      'animal': animalKey,
+      'language': languageName,
+      'languageCode': languageCode,
+      'halalOnly': true,
+    };
+    if (hasImage) {
+      body['imageBase64'] = imageBase64;
+    }
 
     try {
       final response = await http
@@ -54,17 +69,9 @@ class FarmAIService {
               'X-Parse-Client-Key': _clientKey,
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'prompt': prompt,
-              'message': prompt,
-              'question': prompt,
-              'animal': animalKey,
-              'language': languageName,
-              'languageCode': languageCode,
-              'halalOnly': true,
-            }),
+            body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 30));
+          .timeout(Duration(seconds: hasImage ? 45 : 30));
 
       final decoded = _tryDecode(response.body);
 
@@ -85,7 +92,7 @@ class FarmAIService {
           return const JsonEncoder.withIndent('  ').convert(result);
         }
         throw const FarmAIException(
-          'Empty response received from Back4App Cloud Code "askFarmAI".',
+          'Empty response received from FarmAI cloud service.',
         );
       }
 
