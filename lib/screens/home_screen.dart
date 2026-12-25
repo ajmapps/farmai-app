@@ -201,6 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Image.asset(
                     _assetForAnimal(profile.key),
                     fit: BoxFit.contain,
+                    gaplessPlayback: true,
                     errorBuilder: (_, __, ___) => Center(
                       child: Text(
                         profile.emoji,
@@ -324,17 +325,16 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 18),
+        padding: const EdgeInsets.only(bottom: 14),
         child: Column(
           children: [
-            // === TOP HERO BANNER (Exact Screenshot 2 Style!) ===
+            // === TOP HERO BANNER ===
             SizedBox(
-              height: 318,
+              height: 302,
               width: double.infinity,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // Hero 3D Farmer Background Image
                   Positioned.fill(
                     bottom: 24,
                     child: ClipRRect(
@@ -345,6 +345,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         'assets/images/hero_bg.png',
                         fit: BoxFit.cover,
                         alignment: Alignment.topCenter,
+                        gaplessPlayback: true,
                         errorBuilder: (_, __, ___) => Container(
                           decoration: const BoxDecoration(
                             gradient: LinearGradient(
@@ -358,7 +359,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
 
-                  // Soft sky readability scrim at very top
+                  // Clean Top Scrim so status bar & FarmAI logo stay razor sharp
                   Positioned(
                     top: 0,
                     left: 0,
@@ -370,7 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.black.withValues(alpha: 0.22),
+                            Colors.black.withValues(alpha: 0.34),
                             Colors.transparent,
                           ],
                         ),
@@ -378,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
 
-                  // Floating Top App Bar (Logo + Language Pill + Settings Gear)
+                  // Floating Top Bar (Barn Logo + Language Pill + Settings Gear)
                   Positioned(
                     top: 0,
                     left: 0,
@@ -386,13 +387,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: SafeArea(
                       bottom: false,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                         child: Row(
                           children: [
-                            // Barn App Icon
                             Container(
-                              width: 44,
-                              height: 44,
+                              width: 42,
+                              height: 42,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
@@ -412,6 +412,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Image.asset(
                                   'assets/images/app_icon.png',
                                   fit: BoxFit.cover,
+                                  gaplessPlayback: true,
                                   errorBuilder: (_, __, ___) => const Center(
                                     child: Text('🐓'),
                                   ),
@@ -419,20 +420,19 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            // Glossy Outlined FarmAI Wordmark
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 RichText(
                                   text: TextSpan(
                                     style: TextStyle(
-                                      fontSize: 23,
+                                      fontSize: 22,
                                       fontWeight: FontWeight.w900,
                                       height: 1.0,
                                       shadows: [
                                         Shadow(
                                           color: Colors.black
-                                              .withValues(alpha: 0.72),
+                                              .withValues(alpha: 0.78),
                                           offset: const Offset(0, 2),
                                           blurRadius: 4,
                                         ),
@@ -455,13 +455,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 Text(
                                   'Ajm Apps',
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
                                     color: Colors.white,
                                     shadows: [
                                       Shadow(
                                         color: Colors.black
-                                            .withValues(alpha: 0.8),
+                                            .withValues(alpha: 0.85),
                                         offset: const Offset(0, 1),
                                         blurRadius: 3,
                                       ),
@@ -471,8 +471,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               ],
                             ),
                             const Spacer(),
-
-                            // Glossy White Language Pill
                             GestureDetector(
                               onTap: widget.onOpenLanguagePicker,
                               child: Container(
@@ -481,7 +479,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.94),
+                                  color: Colors.white.withValues(alpha: 0.95),
                                   borderRadius: BorderRadius.circular(22),
                                   border: Border.all(
                                     color: const Color(0xFF0284C7)
@@ -522,8 +520,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-
-                            // Glossy Circular Settings Button
                             GestureDetector(
                               onTap: widget.onOpenSettings,
                               child: Container(
@@ -540,7 +536,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ],
                                   ),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.8),
+                                    color: Colors.white.withValues(alpha: 0.85),
                                     width: 1.5,
                                   ),
                                   boxShadow: [
@@ -565,23 +561,30 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
 
-                  // Logged-in User Profile Picture + Name Pill inside Hero Top Banner
+                  // Logged-in User Profile Pill — Zero-flicker cached ClipOval avatar!
                   PositionedDirectional(
-                    top: 94,
+                    top: 84,
                     start: 12,
                     child: GestureDetector(
                       onTap: user != null
                           ? widget.onOpenProfile
                           : widget.onOpenAuth,
                       child: Container(
-                        padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+                        padding: const EdgeInsets.fromLTRB(3, 3, 11, 3),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.48),
+                          color: Colors.black.withValues(alpha: 0.62),
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(
                             color: const Color(0xFFFDE047),
                             width: 1.5,
                           ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.28),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -589,29 +592,31 @@ class _HomeScreenState extends State<HomeScreen> {
                             Container(
                               width: 28,
                               height: 28,
-                              decoration: BoxDecoration(
+                              decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0xFF16A34A),
-                                image: avatarBytes != null
-                                    ? DecorationImage(
-                                        image: MemoryImage(avatarBytes),
-                                        fit: BoxFit.cover,
-                                      )
-                                    : null,
+                                color: Color(0xFF16A34A),
                               ),
-                              child: avatarBytes == null
-                                  ? Icon(
-                                      user != null
-                                          ? Icons.person_rounded
-                                          : Icons.login_rounded,
-                                      size: 16,
-                                      color: Colors.white,
-                                    )
-                                  : null,
+                              child: ClipOval(
+                                child: avatarBytes != null
+                                    ? Image.memory(
+                                        avatarBytes,
+                                        width: 28,
+                                        height: 28,
+                                        fit: BoxFit.cover,
+                                        gaplessPlayback: true,
+                                      )
+                                    : Icon(
+                                        user != null
+                                            ? Icons.person_rounded
+                                            : Icons.login_rounded,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                              ),
                             ),
                             const SizedBox(width: 7),
                             ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 130),
+                              constraints: const BoxConstraints(maxWidth: 118),
                               child: Text(
                                 user != null ? user.name : 'Sign In',
                                 maxLines: 1,
@@ -629,17 +634,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
 
-                  // Wooden Signboard on Right Side of Hero
+                  // Wooden Signboard lifted slightly up so the cute cow's eyes stay clear!
                   PositionedDirectional(
-                    top: 122,
+                    top: 96,
                     end: 10,
                     child: Transform.rotate(
-                      angle: -0.05,
+                      angle: -0.04,
                       child: Container(
-                        width: 176,
+                        width: 162,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 9,
+                          horizontal: 9,
+                          vertical: 7,
                         ),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
@@ -653,11 +658,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: const Color(0xFF4A280E),
-                            width: 2.2,
+                            width: 2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.32),
+                              color: Colors.black.withValues(alpha: 0.30),
                               blurRadius: 8,
                               offset: const Offset(0, 4),
                             ),
@@ -672,7 +677,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 color: const Color(0xFFFFF59D),
                                 fontWeight: FontWeight.w900,
-                                fontSize: 13.5,
+                                fontSize: 12.2,
                                 height: 1.15,
                                 shadows: [
                                   Shadow(
@@ -682,10 +687,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 5),
+                            const SizedBox(height: 4),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                                horizontal: 7,
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
@@ -699,7 +704,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 9.5,
+                                  fontSize: 9.2,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -710,7 +715,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
 
-                  // Big Glossy 3D Green CTA Pill Overlapping Hero Bottom
+                  // Big Glossy 3D Green CTA Pill
                   Positioned(
                     left: 34,
                     right: 34,
@@ -718,7 +723,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: GestureDetector(
                       onTap: () => widget.onAskAI('general', null),
                       child: Container(
-                        height: 52,
+                        height: 50,
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             begin: Alignment.topCenter,
@@ -748,7 +753,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             const Icon(
                               Icons.auto_awesome_rounded,
                               color: Color(0xFFFFEE58),
-                              size: 24,
+                              size: 23,
                             ),
                             const SizedBox(width: 8),
                             Flexible(
@@ -759,7 +764,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w900,
-                                  fontSize: 17,
+                                  fontSize: 16.5,
                                   shadows: [
                                     Shadow(
                                       color:
@@ -770,11 +775,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 5),
                             const Icon(
                               Icons.chevron_right_rounded,
                               color: Colors.white,
-                              size: 26,
+                              size: 25,
                             ),
                           ],
                         ),
@@ -784,7 +789,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // === 4 GLOSSY QUICK-ACTION TILES ===
             Padding(
@@ -843,7 +848,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // === WOODEN SECTION BANNER + VIEW ALL PILL ===
             Padding(
@@ -854,7 +859,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 9,
+                        vertical: 8,
                       ),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
@@ -891,7 +896,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 color: const Color(0xFFFFF59D),
                                 fontWeight: FontWeight.w900,
-                                fontSize: 15.5,
+                                fontSize: 15,
                                 shadows: [
                                   Shadow(
                                     color: Colors.black.withValues(alpha: 0.7),
@@ -912,7 +917,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 9,
+                        vertical: 8,
                       ),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
@@ -946,12 +951,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
-            // === GLOSSY 3D HALAL LIVESTOCK CARDS (2x2 or All 7!) ===
+            // === GLOSSY 3D HALAL LIVESTOCK CARDS (padding: EdgeInsets.zero fixes giant gap!) ===
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: GridView.builder(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: visibleAnimals.length,
@@ -959,7 +965,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisCount: 2,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
-                  childAspectRatio: 1.58,
+                  childAspectRatio: 1.62,
                 ),
                 itemBuilder: (context, index) {
                   final animal = visibleAnimals[index];
@@ -986,7 +992,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Container(
-                height: 76,
+                height: 74,
                 width: double.infinity,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
@@ -1010,6 +1016,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Image.asset(
                         'assets/images/farm_banner.png',
                         fit: BoxFit.cover,
+                        gaplessPlayback: true,
                         errorBuilder: (_, __, ___) => Container(
                           decoration: const BoxDecoration(
                             gradient: LinearGradient(
@@ -1024,10 +1031,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             begin: AlignmentDirectional.centerStart,
                             end: AlignmentDirectional.centerEnd,
                             colors: [
-                              const Color(0xFFFEF9C3).withValues(alpha: 0.88),
+                              const Color(0xFFFEF9C3).withValues(alpha: 0.90),
                               Colors.transparent,
                             ],
-                            stops: const [0.0, 0.7],
+                            stops: const [0.0, 0.72],
                           ),
                         ),
                       ),
@@ -1104,8 +1111,8 @@ class _QuickFeatureTile extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 92,
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+        height: 88,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -1128,18 +1135,19 @@ class _QuickFeatureTile extends StatelessWidget {
               child: Image.asset(
                 imagePath,
                 fit: BoxFit.contain,
+                gaplessPlayback: true,
                 errorBuilder: (_, __, ___) =>
                     Icon(fallbackIcon, color: borderColor, size: 32),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               label,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 10.5,
+                fontSize: 10.2,
                 height: 1.08,
                 fontWeight: FontWeight.w900,
                 color: Color(0xFF0F172A),
@@ -1203,7 +1211,7 @@ class _GlossyAnimalCard extends StatelessWidget {
                 top: 0,
                 left: 0,
                 right: 0,
-                height: 36,
+                height: 34,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -1217,75 +1225,81 @@ class _GlossyAnimalCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // Animal 3D PNG on Start Side
+              // Animal 3D PNG on Start Side (sized cleanly so zero text overlap!)
               PositionedDirectional(
-                start: -4,
-                bottom: -2,
+                start: -2,
+                bottom: 0,
                 top: 2,
-                width: 82,
+                width: 72,
                 child: Image.asset(
                   imagePath,
                   fit: BoxFit.contain,
+                  gaplessPlayback: true,
                   errorBuilder: (_, __, ___) => Center(
                     child: Text(
                       emojiFallback,
-                      style: const TextStyle(fontSize: 44),
+                      style: const TextStyle(fontSize: 40),
                     ),
                   ),
                 ),
               ),
-              // Name + Temp Badge
+              // Name + Full Un-Truncated Temp (FittedBox!)
               PositionedDirectional(
-                start: 74,
-                end: 8,
+                start: 70,
+                end: 6,
                 top: 12,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 17.5,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF0F172A),
-                        height: 1.05,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF0F172A),
+                          height: 1.05,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.thermostat_rounded,
-                          size: 16,
-                          color: Color(0xFFDC2626),
-                        ),
-                        const SizedBox(width: 2),
-                        Expanded(
-                          child: Text(
+                    const SizedBox(height: 5),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.thermostat_rounded,
+                            size: 15,
+                            color: Color(0xFFDC2626),
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
                             subtitle,
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 11.2,
+                              fontWeight: FontWeight.w900,
                               color: Color(0xFF1E293B),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
               // Circular Glossy Arrow Button
               PositionedDirectional(
-                end: 8,
-                bottom: 8,
+                end: 7,
+                bottom: 7,
                 child: Container(
-                  width: 30,
-                  height: 30,
+                  width: 28,
+                  height: 28,
                   decoration: BoxDecoration(
                     color: buttonColor,
                     shape: BoxShape.circle,
@@ -1301,7 +1315,7 @@ class _GlossyAnimalCard extends StatelessWidget {
                   child: const Icon(
                     Icons.chevron_right_rounded,
                     color: Colors.white,
-                    size: 20,
+                    size: 18,
                   ),
                 ),
               ),
