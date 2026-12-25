@@ -181,12 +181,67 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
           'Privacy Policy',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
-        content: const Text(
-          'FarmAI (Ajm Apps) respects your privacy. Your account details and profile picture are securely stored on Back4App Cloud solely to save your farm progress and AI history. Your AI questions run securely via Back4App Cloud Code with zero exposed API keys. You can permanently delete your account anytime.',
-          style: TextStyle(height: 1.45, fontSize: 13.5),
+        content: const SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'FarmAI (AJM App Labs) protects your privacy. Account info, profile photo, animal checkup photos, and voice queries are processed securely over HTTPS via Back4App Cloud Code with zero exposed API keys. No data is sold and no third-party ads are shown.',
+                style: TextStyle(height: 1.45, fontSize: 13),
+              ),
+              SizedBox(height: 10),
+              Text(
+                'AI Disclaimer: Tips are for informational care only and do not replace a licensed veterinarian.',
+                style: TextStyle(
+                  height: 1.4,
+                  fontSize: 12.2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Privacy URL:',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+              ),
+              SelectableText(
+                'https://ajmapps.github.io/farmai-app/',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF0284C7),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              SizedBox(height: 8),
+              Text(
+                'Account Deletion URL:',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+              ),
+              SelectableText(
+                'https://ajmapps.github.io/farmai-app/delete-account.html',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFFDC2626),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              SizedBox(height: 8),
+              Text(
+                'Support Email:',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+              ),
+              SelectableText(
+                'oaehoi398@gmail.com',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
         ),
         actions: [
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF15803D),
+            ),
             onPressed: () => Navigator.pop(ctx),
             child: const Text('OK'),
           ),
@@ -218,7 +273,7 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'FarmAI v2.0',
+              'FarmAI v2.2',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
             ),
             const Text(
@@ -227,9 +282,18 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
             ),
             const SizedBox(height: 10),
             const Text(
-              '100% Halal Livestock & Smart AI Vet Assistant supporting 15 languages with full RTL, 21-day egg hatching tracker, and Back4App Cloud Sync.',
+              '100% Halal Livestock & Smart AI Vet Assistant supporting 15 languages with full RTL, 21-day egg hatching tracker, photo checkup, and live voice call.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, height: 1.4),
+            ),
+            const SizedBox(height: 10),
+            const SelectableText(
+              'oaehoi398@gmail.com',
+              style: TextStyle(
+                fontSize: 12,
+                color: Color(0xFF15803D),
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
@@ -481,8 +545,6 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                 ),
               ),
               const SizedBox(height: 12),
-
-              // Theme Mode Switcher (Default / Light / Dark)
               Container(
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
@@ -521,8 +583,6 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                 ),
               ),
               const SizedBox(height: 10),
-
-              // Sound Effects On / Off Toggle Pill
               GestureDetector(
                 onTap: () async {
                   await SoundService.toggle();
@@ -566,8 +626,6 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                 ),
               ),
               const SizedBox(height: 12),
-
-              // Icon Action Grid
               Expanded(
                 child: GridView.count(
                   padding: EdgeInsets.zero,
@@ -603,7 +661,7 @@ class _FarmSideSettingsPanelState extends State<_FarmSideSettingsPanel> {
                         showLicensePage(
                           context: context,
                           applicationName: 'FarmAI',
-                          applicationVersion: '2.0.0',
+                          applicationVersion: '2.2.0',
                           applicationLegalese: '© AJM App Labs',
                         );
                       },
