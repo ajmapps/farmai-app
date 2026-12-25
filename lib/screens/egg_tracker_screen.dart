@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_translations.dart';
 import '../models/livestock_models.dart';
 import '../models/user_model.dart';
+import '../services/sound_service.dart';
 import '../widgets/animal_illustration.dart';
 
 class EggTrackerScreen extends StatefulWidget {
@@ -125,10 +126,12 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
 
   Future<void> _openAddBatchSheet() async {
     if (widget.user == null) {
+      SoundService.play(SoundEffect.warning);
       widget.onRequireAuth();
       return;
     }
 
+    SoundService.play(SoundEffect.tap);
     final nameController = TextEditingController();
     final countController = TextEditingController(text: '12');
     final notesController = TextEditingController();
@@ -214,6 +217,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                           ],
                           selected: {selectedSpecies},
                           onSelectionChanged: (set) {
+                            SoundService.play(SoundEffect.tap);
                             setModalState(() => selectedSpecies = set.first);
                           },
                         ),
@@ -236,6 +240,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () async {
+                                  SoundService.play(SoundEffect.tap);
                                   final picked = await showDatePicker(
                                     context: ctx,
                                     initialDate: selectedDate,
@@ -279,7 +284,10 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                           children: [
                             Expanded(
                               child: OutlinedButton(
-                                onPressed: () => Navigator.pop(ctx),
+                                onPressed: () {
+                                  SoundService.play(SoundEffect.tap);
+                                  Navigator.pop(ctx);
+                                },
                                 style: OutlinedButton.styleFrom(
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 14),
@@ -350,6 +358,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
     notesController.dispose();
 
     if (created != null && mounted) {
+      SoundService.play(SoundEffect.success);
       setState(() => _batches.insert(0, created));
       await _saveBatches();
     }
@@ -357,9 +366,11 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
 
   Future<void> _deleteBatch(EggHatchBatch batch) async {
     if (widget.user == null) {
+      SoundService.play(SoundEffect.warning);
       widget.onRequireAuth();
       return;
     }
+    SoundService.play(SoundEffect.delete);
     setState(() => _batches.removeWhere((b) => b.id == batch.id));
     await _saveBatches();
   }
@@ -417,7 +428,10 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                     ),
                   ),
                   TextButton(
-                    onPressed: widget.onRequireAuth,
+                    onPressed: () {
+                      SoundService.play(SoundEffect.warning);
+                      widget.onRequireAuth();
+                    },
                     child: const Text(
                       'Sign Up',
                       style: TextStyle(
@@ -597,6 +611,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                       alignment: AlignmentDirectional.centerEnd,
                       child: TextButton.icon(
                         onPressed: () {
+                          SoundService.play(SoundEffect.tap);
                           final prompt =
                               'My ${batch.species.name} egg batch "${batch.name}" is on Day ${batch.clampedDay} of ${batch.totalDays}. What temperature, humidity, and care steps today?';
                           widget.onAskAI(animalKey, prompt);
