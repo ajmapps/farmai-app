@@ -46,6 +46,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
   _VoiceState _state = _VoiceState.connecting;
   bool _callActive = true;
   bool _muted = false;
+  bool _showCaptions = false; // Clean screen by default — toggle with top CC button!
   bool _sttReady = false;
   bool _isProcessingQuery = false;
 
@@ -53,11 +54,11 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
   double _soundLevel = 0.0;
   String _liveTranscript = '';
   String _aiCaption = '';
-  String _debugHint = '';
   int _callSeconds = 0;
 
   Timer? _callTimer;
   Timer? _restartListenTimer;
+  Completer<void>? _ttsCompleter;
 
   @override
   void initState() {
@@ -79,7 +80,9 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
       }
     });
 
-    _startCall();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _startCall();
+    });
   }
 
   String _preferredLocaleTag(String code) {
@@ -148,26 +151,51 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     }
   }
 
+  void _completePendingTts() {
+    final c = _ttsCompleter;
+    if (c != null && !c.isCompleted) {
+      c.complete();
+    }
+  }
+
   Future<void> _configureTts() async {
     try {
-      await _tts.setLanguage(_preferredLocaleTag(widget.languageCode));
-      await _tts.setSpeechRate(0.49);
-      await _tts.setVolume(1.0);
-      await _tts.setPitch(0.95);
-      await _tts.awaitSpeakCompletion(true);
+      _tts.setCompletionHandler(_completePendingTts);
+      _tts.setErrorHandler((_) => _completePendingTts());
+      _tts.setCancelHandler(_completePendingTts);
+
+      await _tts
+          .setLanguage(_preferredLocaleTag(widget.languageCode))
+          .timeout(const Duration(seconds: 2), onTimeout: () => 0);
+      await _tts
+          .setSpeechRate(0.49)
+          .timeout(const Duration(seconds: 2), onTimeout: () => 0);
+      await _tts
+          .setVolume(1.0)
+          .timeout(const Duration(seconds: 2), onTimeout: () => 0);
+      await _tts
+          .setPitch(0.95)
+          .timeout(const Duration(seconds: 2), onTimeout: () => 0);
+      await _tts
+          .awaitSpeakCompletion(false)
+          .timeout(const Duration(seconds: 2), onTimeout: () => 0);
     } catch (_) {
       try {
-        await _tts.setLanguage('en-US');
+        await _tts
+            .setLanguage('en-US')
+            .timeout(const Duration(seconds: 2), onTimeout: () => 0);
       } catch (_) {}
     }
   }
 
   Future<void> _initSpeech() async {
     try {
-      _sttReady = await _speech.initialize(
-        onStatus: _handleSpeechStatus,
-        onError: _handleSpeechError,
-      );
+      _sttReady = await _speech
+          .initialize(
+            onStatus: _handleSpeechStatus,
+            onError: _handleSpeechError,
+          )
+          .timeout(const Duration(seconds: 4), onTimeout: () => false);
 
       if (_sttReady) {
         final desired = _preferredLocaleTag(widget.languageCode)
@@ -175,24 +203,31 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
             .replaceAll('-', '_');
         final desiredLang = desired.split('_').first;
 
-        final locales = await _speech.locales();
-        String? exact;
-        String? sameLang;
-        String? english;
+        try {
+          final locales = await _speech
+              .locales()
+              .timeout(const Duration(seconds: 2), onTimeout: () => []);
+          String? exact;
+          String? sameLang;
+          String? english;
 
-        for (final loc in locales) {
-          final id = loc.localeId.toLowerCase().replaceAll('-', '_');
-          if (id == desired) exact ??= loc.localeId;
-          if (id.startsWith('${desiredLang}_')) sameLang ??= loc.localeId;
-          if (id.startsWith('en_')) english ??= loc.localeId;
+          for (final loc in locales) {
+            final id = loc.localeId.toLowerCase().replaceAll('-', '_');
+            if (id == desired) exact ??= loc.localeId;
+            if (id.startsWith('${desiredLang}_')) sameLang ??= loc.localeId;
+            if (id.startsWith('en_')) english ??= loc.localeId;
+          }
+
+          _resolvedSpeechLocale = exact ??
+              sameLang ??
+              english ??
+              (locales.isNotEmpty ? locales.first.localeId : 'en_US');
+        } catch (_) {
+          _resolvedSpeechLocale = 'en_US';
         }
-
-        _resolvedSpeechLocale =
-            exact ?? sameLang ?? english ?? (locales.isNotEmpty ? locales.first.localeId : 'en_US');
       }
-    } catch (e) {
+    } catch (_) {
       _sttReady = false;
-      _debugHint = 'Mic init error: $e';
     }
   }
 
@@ -229,15 +264,21 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
   }
 
   Future<void> _startCall() async {
+    // Run TTS setup first with strict timeout so Connecting NEVER hangs!
     await _configureTts();
-    await _initSpeech();
     if (!mounted || !_callActive) return;
 
-    // 1. Speak short smart welcome greeting first
+    // Immediately greet user while STT prepares cleanly in parallel!
+    final sttInitFuture = _initSpeech();
     await _speakText(_welcomeMessage());
+    await sttInitFuture.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () {},
+    );
+
     if (!mounted || !_callActive) return;
 
-    // 2. Give Android audio focus 350ms to release cleanly before opening Mic!
+    // Let Android release audio focus cleanly before activating Mic.
     await Future<void>.delayed(const Duration(milliseconds: 350));
     if (!mounted || !_callActive) return;
 
@@ -252,23 +293,34 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     if (!mounted || !_callActive) return;
     _restartListenTimer?.cancel();
     try {
-      await _speech.stop();
+      await _speech.stop().timeout(const Duration(seconds: 2), onTimeout: () {});
     } catch (_) {}
 
     if (!mounted || !_callActive) return;
     setState(() {
       _state = _VoiceState.speaking;
       _aiCaption = text;
-      _debugHint = '';
       _soundLevel = 0.0;
     });
 
+    final completer = Completer<void>();
+    _ttsCompleter = completer;
+
+    // Safety timer guarantees call moves on even if an OEM TTS skips callback!
+    final maxMs = (2400 + text.length * 75).clamp(3200, 12000);
     try {
-      await _tts.speak(text).timeout(
-            const Duration(seconds: 12),
-            onTimeout: () => 0,
-          );
-    } catch (_) {}
+      await _tts
+          .speak(text)
+          .timeout(const Duration(seconds: 3), onTimeout: () => 0);
+      await completer.future.timeout(
+        Duration(milliseconds: maxMs),
+        onTimeout: () {},
+      );
+    } catch (_) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+    } finally {
+      _completePendingTts();
+    }
   }
 
   Future<void> _startListening() async {
@@ -282,9 +334,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     if (!_sttReady) {
       setState(() {
         _state = _VoiceState.error;
-        _aiCaption = _debugHint.isNotEmpty
-            ? _debugHint
-            : 'Microphone permission is needed. Please allow Mic access.';
+        _aiCaption = 'Please allow Microphone permission in Phone Settings.';
       });
       return;
     }
@@ -292,7 +342,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     setState(() {
       _state = _VoiceState.listening;
       _liveTranscript = '';
-      _debugHint = 'Listening ($_resolvedSpeechLocale)';
     });
 
     try {
@@ -330,7 +379,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
       _isProcessingQuery = true;
       _restartListenTimer?.cancel();
       try {
-        await _speech.stop();
+        await _speech.stop().timeout(const Duration(seconds: 2), onTimeout: () {});
       } catch (_) {}
 
       await _askAndSpeak(words);
@@ -362,7 +411,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
 
     setState(() {
       _state = _VoiceState.thinking;
-      _debugHint = '';
       _soundLevel = 0.0;
     });
 
@@ -416,20 +464,21 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
       });
       _restartListenTimer?.cancel();
       try {
-        await _speech.stop();
+        await _speech.stop().timeout(const Duration(seconds: 2), onTimeout: () {});
       } catch (_) {}
     }
   }
 
   Future<void> _interruptAndListen() async {
     SoundService.play(SoundEffect.tap);
+    _completePendingTts();
     try {
-      await _tts.stop();
+      await _tts.stop().timeout(const Duration(seconds: 2), onTimeout: () => 0);
     } catch (_) {}
     if (!mounted || !_callActive) return;
     setState(() => _muted = false);
     if (!_isProcessingQuery) {
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await Future<void>.delayed(const Duration(milliseconds: 220));
       if (mounted && _callActive) await _startListening();
     }
   }
@@ -439,14 +488,15 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     _callActive = false;
     _restartListenTimer?.cancel();
     _callTimer?.cancel();
+    _completePendingTts();
     SoundService.play(SoundEffect.delete);
 
     try {
-      await _speech.stop();
-      await _speech.cancel();
+      await _speech.stop().timeout(const Duration(seconds: 1), onTimeout: () {});
+      await _speech.cancel().timeout(const Duration(seconds: 1), onTimeout: () {});
     } catch (_) {}
     try {
-      await _tts.stop();
+      await _tts.stop().timeout(const Duration(seconds: 1), onTimeout: () => 0);
     } catch (_) {}
 
     if (mounted) Navigator.pop(context);
@@ -457,6 +507,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
     _callActive = false;
     _restartListenTimer?.cancel();
     _callTimer?.cancel();
+    _completePendingTts();
     try {
       _speech.stop();
       _speech.cancel();
@@ -525,15 +576,15 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
       case _VoiceState.connecting:
         return 'CONNECTING...';
       case _VoiceState.listening:
-        return 'LISTENING • MIC LIVE';
+        return 'LISTENING';
       case _VoiceState.thinking:
         return 'THINKING...';
       case _VoiceState.speaking:
         return 'SPEAKING...';
       case _VoiceState.muted:
-        return 'MIC MUTED';
+        return 'MUTED';
       case _VoiceState.error:
-        return 'CHECK MIC / SERVER';
+        return 'MIC / NETWORK';
     }
   }
 
@@ -563,9 +614,9 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
         child: SafeArea(
           child: Column(
             children: [
-              // Top Status Header
+              // Top Bar: Status Pill | Timer | CC Toggle Button
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Row(
                   children: [
                     Container(
@@ -610,33 +661,81 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
-                        fontSize: 14,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+
+                    // Sleek Top CC (Closed Captions) Toggle Pill
+                    GestureDetector(
+                      onTap: () {
+                        SoundService.play(SoundEffect.tap);
+                        setState(() => _showCaptions = !_showCaptions);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _showCaptions
+                              ? primary
+                              : Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: _showCaptions
+                                ? primary
+                                : Colors.white.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.closed_caption_rounded,
+                              size: 16,
+                              color: _showCaptions
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'CC',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w900,
+                                color: _showCaptions
+                                    ? const Color(0xFF0F172A)
+                                    : Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
               const Text(
                 'FarmAI Vet Live',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 23,
+                  fontSize: 24,
                   fontWeight: FontWeight.w900,
                 ),
               ),
               Text(
-                _debugHint.isNotEmpty
-                    ? _debugHint
-                    : 'AJM App Labs Voice Assistant',
+                'AJM App Labs',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.68),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.65),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
 
-              // === PURE ANIMATED 3D HEAD (No eye/lip overlays!) + COLORFUL AURA RINGS ===
+              // Pure Animated 3D Head + Colorful Multi-Angle Aura Rings
               Expanded(
                 child: Center(
                   child: AnimatedBuilder(
@@ -664,13 +763,13 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                       final headScale = 1.0 + (activeBoost * 0.055);
 
                       return SizedBox(
-                        width: 310,
-                        height: 310,
+                        width: 320,
+                        height: 320,
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
                             CustomPaint(
-                              size: const Size(310, 310),
+                              size: const Size(320, 320),
                               painter: _VoiceAuraPainter(
                                 angle: orbit,
                                 primaryColor: primary,
@@ -687,13 +786,13 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                                   scale: headScale,
                                   child: Image.asset(
                                     'assets/images/ai_head.png',
-                                    width: 238,
-                                    height: 238,
+                                    width: 248,
+                                    height: 248,
                                     fit: BoxFit.contain,
                                     gaplessPlayback: true,
                                     errorBuilder: (_, __, ___) => const Text(
                                       '🧑‍⚕️',
-                                      style: TextStyle(fontSize: 110),
+                                      style: TextStyle(fontSize: 112),
                                     ),
                                   ),
                                 ),
@@ -713,7 +812,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                 builder: (context, _) {
                   final phase = _orbitCtrl.value * math.pi * 2;
                   return SizedBox(
-                    height: 36,
+                    height: 38,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(11, (i) {
@@ -737,7 +836,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                         return Container(
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           width: 5,
-                          height: amp.clamp(0.14, 1.0) * 32,
+                          height: amp.clamp(0.14, 1.0) * 34,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
                             gradient: LinearGradient(
@@ -752,55 +851,55 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                   );
                 },
               ),
-              const SizedBox(height: 14),
 
-              // Live Caption Glass Card
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.symmetric(horizontal: 18),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                constraints: const BoxConstraints(minHeight: 74, maxHeight: 130),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.30),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: primary.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: SingleChildScrollView(
-                  child: _state == _VoiceState.listening &&
-                          _liveTranscript.isNotEmpty
-                      ? Text(
-                          '“$_liveTranscript”',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: primary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        )
-                      : Text(
-                          _aiCaption.isNotEmpty
-                              ? _aiCaption
-                              : 'Speak naturally — your FarmAI Vet is listening...',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14.5,
-                            height: 1.4,
-                            fontWeight: FontWeight.w600,
+              // Optional Caption Card — ONLY visible when top CC button is ON!
+              AnimatedSize(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                child: _showCaptions
+                    ? Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        constraints: const BoxConstraints(maxHeight: 118),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.34),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: primary.withValues(alpha: 0.38),
                           ),
                         ),
-                ),
+                        child: SingleChildScrollView(
+                          child: Text(
+                            _state == _VoiceState.listening &&
+                                    _liveTranscript.isNotEmpty
+                                ? '“$_liveTranscript”'
+                                : (_aiCaption.isNotEmpty
+                                    ? _aiCaption
+                                    : 'Listening...'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: _state == _VoiceState.listening &&
+                                      _liveTranscript.isNotEmpty
+                                  ? primary
+                                  : Colors.white,
+                              fontSize: 14,
+                              height: 1.4,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 26),
 
-              // Bottom Call Controls (Mute | END CALL | Speak/Retry Mic)
+              // Clean Bottom Call Controls (Mute | END CALL | Speak Now)
               Padding(
-                padding: const EdgeInsets.fromLTRB(28, 0, 28, 28),
+                padding: const EdgeInsets.fromLTRB(28, 0, 28, 30),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
@@ -904,11 +1003,11 @@ class _VoiceAuraPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
 
-    final glowRadius = 112 + (energy * 42);
+    final glowRadius = 114 + (energy * 44);
     final glowPaint = Paint()
       ..shader = RadialGradient(
         colors: [
-          primaryColor.withValues(alpha: 0.38 + energy * 0.25),
+          primaryColor.withValues(alpha: 0.40 + energy * 0.25),
           secondaryColor.withValues(alpha: 0.16),
           Colors.transparent,
         ],
@@ -916,7 +1015,7 @@ class _VoiceAuraPainter extends CustomPainter {
     canvas.drawCircle(center, glowRadius, glowPaint);
 
     for (var i = 0; i < 2; i++) {
-      final waveRadius = 118 + (i * 22) + (energy * 26);
+      final waveRadius = 120 + (i * 22) + (energy * 26);
       final ringPaint = Paint()
         ..color = primaryColor.withValues(
           alpha: (0.45 - i * 0.18 + energy * 0.2).clamp(0.08, 0.75),
@@ -926,7 +1025,7 @@ class _VoiceAuraPainter extends CustomPainter {
       canvas.drawCircle(center, waveRadius, ringPaint);
     }
 
-    final arcRect = Rect.fromCircle(center: center, radius: 130);
+    final arcRect = Rect.fromCircle(center: center, radius: 132);
     final sweepPaint = Paint()
       ..shader = SweepGradient(
         colors: [
