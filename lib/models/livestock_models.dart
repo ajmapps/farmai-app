@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 /// Strict 100% Halal livestock species supported by FarmAI.
@@ -218,13 +221,27 @@ class ChatMessage {
   final DateTime timestamp;
   final String animalKey;
   final bool isError;
+  final String imageBase64;
 
-  const ChatMessage({
+  /// Cached once at creation so chat photo bubbles never flicker.
+  final Uint8List? imageBytes;
+
+  ChatMessage({
     required this.id,
     required this.text,
     required this.isUser,
     required this.timestamp,
     this.animalKey = 'general',
     this.isError = false,
-  });
+    this.imageBase64 = '',
+  }) : imageBytes = _decodeSafe(imageBase64);
+
+  static Uint8List? _decodeSafe(String raw) {
+    if (raw.isEmpty) return null;
+    try {
+      return base64Decode(raw);
+    } catch (_) {
+      return null;
+    }
+  }
 }
