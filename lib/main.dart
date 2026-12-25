@@ -11,6 +11,7 @@ import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/voice_call_screen.dart';
 import 'services/auth_service.dart';
 import 'services/sound_service.dart';
 import 'widgets/settings_sheet.dart';
@@ -191,13 +192,43 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell>
+    with SingleTickerProviderStateMixin {
   int _currentTab = 0;
   String _pendingAnimalKey = 'general';
   String? _pendingPrompt;
   int _triggerTicket = 0;
+  late final AnimationController _callPulseCtrl;
 
   String _tr(String key) => AppTranslations.t(widget.languageCode, key);
+
+  @override
+  void initState() {
+    super.initState();
+    _callPulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _callPulseCtrl.dispose();
+    super.dispose();
+  }
+
+  void _openVoiceCall() {
+    SoundService.play(SoundEffect.tap);
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VoiceCallScreen(
+          languageCode: widget.languageCode,
+          user: widget.user,
+        ),
+      ),
+    );
+  }
 
   Future<void> _openAuth({bool signUpFirst = false, String? reason}) async {
     SoundService.play(reason != null ? SoundEffect.warning : SoundEffect.tap);
@@ -389,6 +420,12 @@ class _MainShellState extends State<MainShell> {
         ],
       ),
       actions: [
+        if (_currentTab == 2)
+          IconButton(
+            onPressed: _openVoiceCall,
+            icon: const Icon(Icons.call_rounded, color: Color(0xFFFEF08A)),
+            tooltip: 'Voice Call AI Vet',
+          ),
         GestureDetector(
           onTap: _showLanguagePicker,
           child: Container(
@@ -420,10 +457,82 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  Widget _buildFloatingCallAvatar() {
+    return AnimatedBuilder(
+      animation: _callPulseCtrl,
+      builder: (context, _) {
+        final t = Curves.easeInOut.transform(_callPulseCtrl.value);
+        return GestureDetector(
+          onTap: _openVoiceCall,
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [Color(0xFF38BDF8), Color(0xFF4ADE80), Color(0xFFFDE047)],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF38BDF8)
+                      .withValues(alpha: 0.35 + t * 0.35),
+                  blurRadius: 14 + t * 10,
+                  spreadRadius: 1 + t * 2,
+                ),
+              ],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFF0A3D22),
+                  ),
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/images/ai_head.png',
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.call_rounded,
+                        color: Colors.white,
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: -2,
+                  right: -2,
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF16A34A),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.8),
+                    ),
+                    child: const Icon(
+                      Icons.call_rounded,
+                      color: Colors.white,
+                      size: 13,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: _buildTabAppBar(),
+      floatingActionButton: _currentTab == 0 ? _buildFloatingCallAvatar() : null,
       body: IndexedStack(
         index: _currentTab,
         children: [
