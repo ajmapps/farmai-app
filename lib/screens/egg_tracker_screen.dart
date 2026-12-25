@@ -6,15 +6,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_translations.dart';
 import '../models/livestock_models.dart';
+import '../models/user_model.dart';
 import '../widgets/animal_illustration.dart';
 
 class EggTrackerScreen extends StatefulWidget {
   final String languageCode;
+  final FarmUser? user;
+  final VoidCallback onRequireAuth;
   final void Function(String animalKey, String? starterPrompt) onAskAI;
 
   const EggTrackerScreen({
     super.key,
     required this.languageCode,
+    required this.user,
+    required this.onRequireAuth,
     required this.onAskAI,
   });
 
@@ -23,12 +28,14 @@ class EggTrackerScreen extends StatefulWidget {
 }
 
 class _EggTrackerScreenState extends State<EggTrackerScreen> {
-  static const String _storageKey = 'farmai_egg_batches_v1';
-
   List<EggHatchBatch> _batches = [];
   bool _loading = true;
 
   String _tr(String key) => AppTranslations.t(widget.languageCode, key);
+
+  String get _storageKey => widget.user != null
+      ? 'farmai_egg_batches_${widget.user!.objectId}'
+      : 'farmai_egg_batches_guest';
 
   @override
   void initState() {
@@ -36,43 +43,67 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
     _loadBatches();
   }
 
+  @override
+  void didUpdateWidget(covariant EggTrackerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.user?.objectId != widget.user?.objectId) {
+      _loadBatches();
+    }
+  }
+
   Future<void> _loadBatches() async {
+    setState(() => _loading = true);
     final prefs = await SharedPreferences.getInstance();
-    if (!prefs.containsKey(_storageKey)) {
-      // Seed one sample batch so first-time users immediately see the live tracker.
-      final sample = EggHatchBatch(
-        id: 'demo_hen_batch',
-        name: 'Desi Hen Batch #1',
-        species: EggSpecies.chicken,
-        eggCount: 12,
-        startDate: DateTime.now().subtract(const Duration(days: 14)),
-        notes: 'Turn eggs 5 times daily until Day 18 lockdown.',
-      );
-      _batches = [sample];
-      await _saveBatches();
+    final key = _storageKey;
+    List<EggHatchBatch> loaded = [];
+
+    if (!prefs.containsKey(key)) {
+      loaded = [
+        EggHatchBatch(
+          id: 'demo_hen_batch',
+          name: 'Desi Hen Batch #1',
+          species: EggSpecies.chicken,
+          eggCount: 12,
+          startDate: DateTime.now().subtract(const Duration(days: 14)),
+          notes: 'Turn eggs 5 times daily until Day 18 lockdown.',
+        ),
+      ];
+      if (widget.user != null) {
+        await prefs.setString(
+          key,
+          jsonEncode(loaded.map((b) => b.toJson()).toList()),
+        );
+      }
     } else {
-      final raw = prefs.getString(_storageKey);
+      final raw = prefs.getString(key);
       if (raw != null && raw.isNotEmpty) {
         try {
           final list = jsonDecode(raw) as List<dynamic>;
-          _batches = list
+          loaded = list
               .whereType<Map<String, dynamic>>()
               .map(EggHatchBatch.fromJson)
               .toList();
         } catch (_) {
-          _batches = [];
+          loaded = [];
         }
       }
     }
+
     if (mounted) {
-      setState(() => _loading = false);
+      setState(() {
+        _batches = loaded;
+        _loading = false;
+      });
     }
   }
 
   Future<void> _saveBatches() async {
+    if (widget.user == null) return;
     final prefs = await SharedPreferences.getInstance();
-    final encoded = jsonEncode(_batches.map((b) => b.toJson()).toList());
-    await prefs.setString(_storageKey, encoded);
+    await prefs.setString(
+      _storageKey,
+      jsonEncode(_batches.map((b) => b.toJson()).toList()),
+    );
   }
 
   Color _stageColor(HatchStage stage) {
@@ -93,6 +124,11 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
   String _stageLabel(HatchStage stage) => _tr('stage_${stage.name}');
 
   Future<void> _openAddBatchSheet() async {
+    if (widget.user == null) {
+      widget.onRequireAuth();
+      return;
+    }
+
     final nameController = TextEditingController();
     final countController = TextEditingController(text: '12');
     final notesController = TextEditingController();
@@ -104,6 +140,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             return Padding(
@@ -111,9 +148,10 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                 bottom: MediaQuery.of(ctx).viewInsets.bottom,
               ),
               child: Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF15241B) : Colors.white,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(28)),
                 ),
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 child: SafeArea(
@@ -128,7 +166,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                             width: 44,
                             height: 5,
                             decoration: BoxDecoration(
-                              color: Colors.grey.shade300,
+                              color: Colors.grey.shade400,
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
@@ -258,10 +296,10 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                                 onPressed: () {
                                   final parsedCount =
                                       int.tryParse(countController.text.trim());
-                                  final count = (parsedCount != null &&
-                                          parsedCount > 0)
-                                      ? parsedCount
-                                      : 12;
+                                  final count =
+                                      (parsedCount != null && parsedCount > 0)
+                                          ? parsedCount
+                                          : 12;
                                   final title =
                                       nameController.text.trim().isEmpty
                                           ? (selectedSpecies ==
@@ -318,12 +356,19 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
   }
 
   Future<void> _deleteBatch(EggHatchBatch batch) async {
+    if (widget.user == null) {
+      widget.onRequireAuth();
+      return;
+    }
     setState(() => _batches.removeWhere((b) => b.id == batch.id));
     await _saveBatches();
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF16271D) : Colors.white;
+
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -334,17 +379,61 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
         onPressed: _openAddBatchSheet,
         backgroundColor: const Color(0xFFD97706),
         foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(_tr('add_batch')),
+        icon: Icon(
+          widget.user != null ? Icons.add_rounded : Icons.lock_open_rounded,
+        ),
+        label: Text(
+          widget.user != null ? _tr('add_batch') : 'Sign Up to Save',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
         children: [
+          if (widget.user == null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFF59E0B)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.lock_person_rounded,
+                    color: Color(0xFFB45309),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Sign up to save your own egg batches & hatching progress.',
+                      style: TextStyle(
+                        color: Color(0xFF78350F),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: widget.onRequireAuth,
+                    child: const Text(
+                      'Sign Up',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Text(
             _tr('egg_tracker_title'),
             style: const TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 12),
@@ -352,7 +441,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
             Container(
               padding: const EdgeInsets.all(28),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: cardColor,
                 borderRadius: BorderRadius.circular(22),
               ),
               child: Column(
@@ -362,11 +451,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                   Text(
                     _tr('no_batches'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: Colors.grey.shade700,
-                    ),
+                    style: const TextStyle(fontSize: 14, height: 1.5),
                   ),
                 ],
               ),
@@ -383,12 +468,12 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                 margin: const EdgeInsets.only(bottom: 14),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: cardColor,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: accent.withValues(alpha: 0.22)),
+                  border: Border.all(color: accent.withValues(alpha: 0.30)),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -436,9 +521,8 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                               ),
                               Text(
                                 '${batch.species == EggSpecies.chicken ? '🐔' : '🦆'}  ${batch.eggCount} eggs • ${batch.daysRemaining} ${_tr('days_left')}',
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 12.5,
-                                  color: Colors.grey.shade700,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -449,7 +533,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: accent.withValues(alpha: 0.12),
+                                  color: accent.withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -466,7 +550,9 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                                 '${_tr('expected_hatch')}: $hatchStr',
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  color: Colors.grey.shade600,
+                                  color: isDark
+                                      ? Colors.grey.shade400
+                                      : Colors.grey.shade600,
                                 ),
                               ),
                             ],
@@ -503,10 +589,7 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                       const SizedBox(height: 10),
                       Text(
                         batch.notes,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: Colors.grey.shade700,
-                        ),
+                        style: const TextStyle(fontSize: 12.5),
                       ),
                     ],
                     const SizedBox(height: 10),
@@ -515,11 +598,13 @@ class _EggTrackerScreenState extends State<EggTrackerScreen> {
                       child: TextButton.icon(
                         onPressed: () {
                           final prompt =
-                              'My ${batch.species.name} egg batch "${batch.name}" is on Day ${batch.clampedDay} of ${batch.totalDays} (${_stageLabel(batch.stage)}). What temperature, humidity, and care steps should I follow today?';
+                              'My ${batch.species.name} egg batch "${batch.name}" is on Day ${batch.clampedDay} of ${batch.totalDays}. What temperature, humidity, and care steps today?';
                           widget.onAskAI(animalKey, prompt);
                         },
                         icon: const Icon(Icons.auto_awesome_rounded, size: 16),
-                        label: Text('${_tr('ask_ai_about')} ${_tr('day')} ${batch.clampedDay}'),
+                        label: Text(
+                          '${_tr('ask_ai_about')} ${_tr('day')} ${batch.clampedDay}',
+                        ),
                       ),
                     ),
                   ],
@@ -543,12 +628,12 @@ class _MetricChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: isDark ? const Color(0xFF1F3629) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
       ),
       child: Column(
         children: [
@@ -556,10 +641,7 @@ class _MetricChip extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10.5,
-              color: Colors.grey.shade600,
-            ),
+            style: const TextStyle(fontSize: 10.5),
           ),
           const SizedBox(height: 2),
           Text(
